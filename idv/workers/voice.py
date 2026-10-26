@@ -3,8 +3,9 @@
 Honest scope: the PDF recommends an XLS-R/WavLM + AASIST model fine-tuned on ASVspoof 5 with codec augmentation.
 VOICE.SPOOF.CLS uses a public pretrained wav2vec2 classifier (see idv/models.py). Alone it is brittle to codecs and
 noise (measured: 41-51% accuracy at 10 dB noise on two test sets), so when eval/voice_probe.json exists a linear probe
-on its frozen layer-6 features (trained by colab/voice_probe.py on clean, noisy and codec-degraded copies) replaces its
-output: 90-100% accuracy over 8 conditions, see eval/reports/voice_probe_metrics.txt. Treat it as one input to fusion.
+on its frozen layer-6 features (trained by colab/train_voice_multi.py on clean, noisy and codec-degraded copies of 6 public datasets) replaces its
+output: 77% mean accuracy over 8 conditions on a dataset it never saw (ASVspoof5), see eval/reports/voice_multi_metrics.txt.
+Treat it as one input to fusion.
 """
 from __future__ import annotations
 
@@ -93,7 +94,7 @@ _probe: dict | None = None
 
 
 def load_probe() -> dict | None:
-    """Linear probe on the classifier's frozen hidden states, from colab/voice_probe.py. Absent (or trained on another
+    """Linear probe on the classifier's frozen hidden states, from colab/train_voice_multi.py. Absent (or trained on another
     checkpoint's features) => the plain classifier output is used instead."""
     global _probe
     if _probe is None:

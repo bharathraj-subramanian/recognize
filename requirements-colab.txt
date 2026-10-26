@@ -1,9 +1,9 @@
 # Extra packages for a Colab GPU runtime. Colab already ships torch (CUDA), torchaudio, transformers, numpy, scipy,
 # scikit-learn, pyarrow, soundfile, pillow, opencv and matplotlib; do NOT reinstall torch there (it would replace the
-# CUDA build). Installed by colab/bootstrap.py.
+# CUDA build). Installed on the Colab runtime before the training scripts run.
 faster-whisper
 silero-vad
 huggingface_hub
 pydantic>=2.6
 pytest
-# facenet-pytorch is installed with --no-deps by bootstrap.py (it pins an old torch otherwise)
+# facenet-pytorch is installed with --no-deps (it pins an old torch otherwise)

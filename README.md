@@ -33,7 +33,7 @@ XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Mea
 - **Any angle:** faces are found and turned upright from EXIF tags, quarter turns and 45-degree steps (an orientation head picks the
   upright reading, then the eye line levels it). 316 held-out faces x 10 angles (0 to 270, upside-down included): **96.5-98.7% at every
   angle**, 97.8% overall (`eval/reports/orientation_metrics.txt`).
-- **Voice under real-world audio (previous head, `eval/voice_probe_v1.json`):** a probe on frozen XLS-R features, trained on clean, noisy
+- **Voice under real-world audio (previous head, in git history):** a probe on frozen XLS-R features, trained on clean, noisy
   and codec-degraded audio from 2 datasets. Held-out speakers of those datasets,
   24 conditions (clean, AAC, MP3, Opus 12 kbps, mu-law, 10 dB noise, two unseen codecs): **90.2-98.9% accuracy, 21 of 24 at 95% or more**;
   the original model scored 47.6-94.7% on the same audio (`eval/reports/voice_probe_metrics.txt`). Windows' built-in speech engine,
