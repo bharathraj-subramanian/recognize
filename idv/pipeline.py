@@ -49,8 +49,9 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
             return timed(name, fn)
         except Exception as e:
             # A memory spike: free the GPU cache and retry; if the GPU fails again, move this process to the CPU and retry.
-            for recover in (models.free_gpu_cache, models.use_cpu):
-                if not models.is_memory_error(e):
+            # A RAM shortage gets the one retry only: the CPU path loads full-size weights and would need more RAM.
+            for recover, applies in ((models.free_gpu_cache, models.is_memory_error), (models.use_cpu, models.is_gpu_error)):
+                if not applies(e):
                     break
                 recover()
                 try:

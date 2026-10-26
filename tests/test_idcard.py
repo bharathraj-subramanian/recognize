@@ -80,7 +80,38 @@ def test_aadhaar_number_rule_and_masking():
 def test_pan_pattern_and_surname_letter():
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPE1234F", 0.9, "Anna Eriksson").passed is True
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPK1234F", 0.9, "Anna Eriksson").passed is False
-    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT no number", 0.9).passed is False
+    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT no number", 0.9) is None   # a misread is not a forgery
+
+
+def _with_check_digit(base: str) -> str:
+    return base + next(d for d in "0123456789" if idcard.verhoeff_ok(base + d))
+
+
+def test_vid_on_a_masked_aadhaar_is_not_read_as_the_aadhaar_number():
+    vid = _with_check_digit("913456789012345")   # a valid 16-digit VID
+    text = f"Government of India\nXXXX XXXX 1234\nVID : {vid[:4]} {vid[4:8]} {vid[8:12]} {vid[12:]}"
+    assert idcard.number_check("aadhaar", text, 0.9) is None
+    no_label = f"XXXX XXXX 1234\n{vid[:4]} {vid[4:8]} {vid[8:12]} {vid[12:]}"   # VID printed without its label
+    assert idcard.number_check("aadhaar", no_label, 0.9) is None
+
+
+def test_e_aadhaar_wording_is_not_an_expiry(monkeypatch):
+    text = "Aadhaar is valid throughout the country\nDownload Date: 12/03/2024\nDOB: 01/01/2000"
+    monkeypatch.setattr(idcard, "read_qr", lambda p: None)
+    monkeypatch.setattr(idcard, "ocr_lines", lambda p: [(t, 0.9) for t in ["XXXX XXXX 1234", *text.splitlines()]])
+    checks = idcard.analyze_card("card.jpg", today=date(2026, 10, 26))
+    assert not any(c.check_id == "DOC.VALIDITY" for c in checks) and evaluate_rules(checks)[0] == []
+
+
+def test_a_blurry_number_line_on_a_clear_card_is_not_a_forgery(monkeypatch):
+    num = _with_check_digit("23456789012")
+    bad = f"{num[:4]} {num[4:8]} {num[8:11]}{(int(num[11]) + 1) % 10}"   # one digit misread
+    lines = [("Government of India", 0.95), ("Name ANNA ERIKSSON", 0.95), ("DOB 01/01/2000", 0.95), ("MALE", 0.95), (bad, 0.2)]
+    monkeypatch.setattr(idcard, "read_qr", lambda p: None)
+    monkeypatch.setattr(idcard, "ocr_lines", lambda p: lines)
+    checks = idcard.analyze_card("card.jpg")
+    number = next(c for c in checks if c.check_id == "DOC.ID.NUMBER")
+    assert number.passed is None and evaluate_rules(checks)[0] == []
 
 
 def test_doc_type_detection():
@@ -99,6 +130,9 @@ def test_driving_licence_and_validity():
     v = idcard.validity_check("Valid Till 12-05-2021", 0.9, today=date(2026, 10, 26))
     assert v.passed is False and evaluate_rules([v])[0] == ["R7"]
     assert idcard.validity_check("Valid Till 12-05-2031", 0.9, today=date(2026, 10, 26)).passed is True
+    split = "Validity (NT)\n12-05-2031\nName X\nAddress Y\nDOB 01-01-1990"   # label and date read as separate lines
+    v = idcard.validity_check(split, 0.9, today=date(2026, 10, 26))
+    assert v.passed is True and "2031" in v.observed   # the birth date further down is not taken as the expiry
 
 
 def test_claimed_name_on_card():

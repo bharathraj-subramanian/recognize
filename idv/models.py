@@ -104,6 +104,12 @@ def is_memory_error(e: BaseException) -> bool:
     return isinstance(e, MemoryError) or any(s in msg for s in ("out of memory", "paging file", "cublas_status"))
 
 
+def is_gpu_error(e: BaseException) -> bool:
+    """Out of memory on the GPU. A RAM shortage is not one: moving to the CPU (fp32 weights) would need even more RAM."""
+    msg = str(e).lower()
+    return "cuda" in msg or "cublas" in msg
+
+
 def use_cpu() -> None:
     """Last resort after GPU failures: this process runs on the CPU from now on (slower, but every check still runs)."""
     os.environ["IDV_DEVICE"] = "cpu"

@@ -1,7 +1,7 @@
 """Face worker: detection, embeddings, generated-face classifier, video aggregation, head-turn direction.
 
-FACE.IMG.GENERATED is the PDF's recipe: frozen CLIP ViT-L/14 features + a linear head trained by
-eval/train_face_probe.py on public real-vs-generated faces, evaluated leave-one-generator-out. Public pretrained
+FACE.IMG.GENERATED is the PDF's recipe: frozen CLIP ViT-L/14 features (CLS tokens of 5 layers) + a linear head trained by
+colab/train_faces.py on public real-vs-generated faces, evaluated leave-one-generator-out. Public pretrained
 face-deepfake checkpoints were benchmarked first and were all near chance on our samples, so none are used.
 """
 from __future__ import annotations
@@ -244,7 +244,7 @@ _probe: dict | None = None
 
 
 def load_probe() -> dict | None:
-    """Linear head trained by eval/train_face_probe.py. Absent file => no FACE.IMG.GENERATED check at all
+    """Linear head trained by colab/train_faces.py (eval/face_probe.json). Absent file => no FACE.IMG.GENERATED check at all
     (we never fall back to a public checkpoint: every one we measured was near chance, see PROGRESS.md)."""
     global _probe
     if _probe is None:

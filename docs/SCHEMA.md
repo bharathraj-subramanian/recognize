@@ -40,7 +40,7 @@ No foreign keys or indexes are declared yet. Add `INDEX embeddings(kind)` and `d
 | `band` | enum | see above |
 | `modalities_used` | list[str] | modalities with a check of quality ≥ 0.5 |
 | `checks` | list[Check] | |
-| `rules_fired` | list[str] | `R1`–`R7` |
+| `rules_fired` | list[str] | `R1`–`R8` |
 | `explanation` | list[{text, cites[]}] | every line cites existing check IDs |
 | `timings_ms` | dict[str,int] | per stage plus `total` |
 | `claimed` | dict | e.g. `{name, doc_number}` |

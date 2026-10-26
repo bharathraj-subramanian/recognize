@@ -141,7 +141,8 @@ def ocr_lines(path) -> list[tuple[str, float]]:
 
 
 PAN_RE = re.compile(r"\b([A-Z]{3}[PCHFATBLJG][A-Z]\d{4}[A-Z])\b")
-AADHAAR_RE = re.compile(r"\b(\d{4})\s?(\d{4})\s?(\d{4})\b")
+# 12 digits not touching more digits: a 16-digit VID (Virtual ID) must not be read as the Aadhaar number
+AADHAAR_RE = re.compile(r"(?<!\d)(?<!\d )(\d{4})\s?(\d{4})\s?(\d{4})(?!\s?\d)")
 MASKED_AADHAAR_RE = re.compile(r"\bX{4}\s?X{4}\s?\d{4}\b")
 DL_RE = re.compile(r"\b([A-Z]{2})[- ]?(\d{2})[- ]?((?:19|20)\d{2})[- ]?(\d{7})\b")
 EPIC_RE = re.compile(r"\b([A-Z]{3}\d{7})\b")
@@ -186,7 +187,7 @@ def number_check(kind: str, text: str, conf: float, claimed_name: str = "", toda
     T = text.upper().replace("O", "0") if kind == "aadhaar" else text.upper()
     sure = conf >= MIN_OCR_CONF
     if kind == "aadhaar":
-        m = AADHAAR_RE.search(T)
+        m = AADHAAR_RE.search("\n".join(l for l in T.splitlines() if "VID" not in l))
         if not m:
             return None
         num = "".join(m.groups())
@@ -197,8 +198,7 @@ def number_check(kind: str, text: str, conf: float, claimed_name: str = "", toda
     if kind == "pan":
         m = PAN_RE.search(T)
         if not m:
-            return _doc("DOC.ID.NUMBER", False if sure else None, 2.0 if sure else 0.0, conf,
-                        "no valid PAN pattern found", "AAAPA9999A", {"doc_type": kind})
+            return None   # usually one misread character, not a forgery: no evidence either way
         pan = m.group(1)
         surname = claimed_name.split()[-1].upper() if claimed_name.strip() else ""
         ok = not surname or pan[3] != "P" or pan[4] == surname[0]   # individuals: 5th letter = surname initial
@@ -224,15 +224,18 @@ def number_check(kind: str, text: str, conf: float, claimed_name: str = "", toda
 
 
 def validity_check(text: str, conf: float, today: date | None = None) -> Check | None:
-    """Expiry for cards that print one (licences): the latest printed date, when a validity keyword is present."""
-    if not re.search(r"VALID|EXPIR|TILL|UPTO", text.upper()):
-        return None
+    """Expiry for licences: the latest date on a "valid till / expires / upto" line or the two lines after it (OCR often
+    reads the label and its date as separate lines). Dates elsewhere on the card (birth, issue) are not read as an expiry."""
     dates = []
-    for d, m, y in DATE_RE.findall(text):
-        try:
-            dates.append(date(int(y), int(m), int(d)))
-        except ValueError:
-            pass
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if not re.search(r"VALID|EXPIR|TILL|UPTO", line.upper()):
+            continue
+        for d, m, y in DATE_RE.findall("\n".join(lines[i:i + 3])):
+            try:
+                dates.append(date(int(y), int(m), int(d)))
+            except ValueError:
+                pass
     if not dates:
         return None
     end = max(dates)
@@ -288,8 +291,11 @@ def analyze_card(path, selfie_embedding=None, claimed: dict | None = None, today
         if mrz:
             checks += analyze_document(mrz[-3:] if len(mrz) >= 3 else mrz[-2:], ocr_conf=conf, today=today)[0]
     else:
-        for c in (number_check(kind, text, conf, claimed.get("name", ""), today), validity_check(text, conf, today),
-                  name_check(text, claimed.get("name", ""), conf)):
+        # A number is judged with the confidence of the line it was read from, not the card's average: one blurry
+        # number line on an otherwise clear card must not count as a forgery.
+        number = next((c for t, lc in lines if (c := number_check(kind, t, lc, claimed.get("name", ""), today))), None)
+        expiry = validity_check(text, conf, today) if kind == "driving_licence" else None   # passports: MRZ expiry
+        for c in (number, expiry, name_check(text, claimed.get("name", ""), conf)):
             if c is not None:
                 checks.append(c)
     for c in checks:

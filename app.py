@@ -64,6 +64,7 @@ def warm_models() -> dict[str, str]:
     """Load every model once per server process. Returns {model: 'ok' | problem}."""
     from idv.workers import face
     loaders = {"face detector + embeddings": models.face_stack, "CLIP ViT-L/14 (face probe)": models.clip_vision,
+               "face match (ArcFace)": models.arcface, "document OCR": models.ocr,
                "voice spoof classifier": lambda: models.hf_classifier("voice_cls"), "speech recognition": models.whisper,
                "speaker embedding": models.speaker_model}
     status = {}
@@ -72,7 +73,7 @@ def warm_models() -> dict[str, str]:
             status[name] = "ok" if fn() is not None else "unavailable"
         except Exception as e:      # out of memory: reported here, retried on the next click or case
             status[name] = f"not loaded ({type(e).__name__}: {str(e)[:60]})"
-    status["face probe head"] = "ok" if face.load_probe() else "missing (run eval.train_face_probe)"
+    status["face probe head"] = "ok" if face.load_probe() else "missing (train with colab/train_faces.py on Colab)"
     if any(v != "ok" for v in status.values()):
         warm_models.clear()  # do not cache a partial failure; the next click retries
     return status

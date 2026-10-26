@@ -61,3 +61,15 @@ def test_repeated_gpu_failure_falls_back_to_cpu(monkeypatch, tmp_path):
     case = run_case(doc_image_path=str(tmp_path / "missing.jpg"), selfie_embedding=[1.0, 0.0])
     assert calls == ["cuda", "cuda", "cpu"] and "doc_portrait" not in case.worker_errors
     monkeypatch.delenv("IDV_DEVICE", raising=False)
+
+
+def test_ram_shortage_retries_but_never_moves_to_the_cpu(monkeypatch, tmp_path):
+    monkeypatch.delenv("IDV_DEVICE", raising=False)
+    moved = []
+    monkeypatch.setattr(models, "use_cpu", lambda: moved.append(1))
+
+    def embed(_):
+        raise OSError("The paging file is too small for this operation to complete. (os error 1455)")
+    monkeypatch.setattr(face, "embed", embed)
+    case = run_case(doc_image_path=str(tmp_path / "missing.jpg"), selfie_embedding=[1.0, 0.0])
+    assert moved == [] and "paging file" in case.worker_errors["doc_portrait"]   # reported, process left on the GPU
