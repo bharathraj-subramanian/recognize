@@ -133,6 +133,8 @@ def test_driving_licence_and_validity():
     split = "Validity (NT)\n12-05-2031\nName X\nAddress Y\nDOB 01-01-1990"   # label and date read as separate lines
     v = idcard.validity_check(split, 0.9, today=date(2026, 10, 26))
     assert v.passed is True and "2031" in v.observed   # the birth date further down is not taken as the expiry
+    blurry = "Validity (NT)\nDOB 01-01-1990\nIssue Date 05-06-2015"   # expiry unreadable; birth and issue dates right below
+    assert idcard.validity_check(blurry, 0.9, today=date(2026, 10, 26)) is None
 
 
 def test_claimed_name_on_card():

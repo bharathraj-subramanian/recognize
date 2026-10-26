@@ -231,7 +231,8 @@ def validity_check(text: str, conf: float, today: date | None = None) -> Check |
     for i, line in enumerate(lines):
         if not re.search(r"VALID|EXPIR|TILL|UPTO", line.upper()):
             continue
-        for d, m, y in DATE_RE.findall("\n".join(lines[i:i + 3])):
+        window = [l for l in lines[i:i + 3] if not re.search(r"DOB|BIRTH|ISSUE", l.upper())]   # those dates are not expiries
+        for d, m, y in DATE_RE.findall("\n".join(window)):
             try:
                 dates.append(date(int(y), int(m), int(d)))
             except ValueError:
