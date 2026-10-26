@@ -1,0 +1,6 @@
+held-out stylegan    vs ffhq : | old AUC clean 0.697 degraded 0.489 | new AUC clean 0.629 degraded 0.463
+held-out text2img    vs wiki : | old AUC clean 0.922 degraded 0.602 | new AUC clean 0.847 degraded 0.582
+held-out inpainting  vs wiki : | old AUC clean 0.987 degraded 0.757 | new AUC clean 0.943 degraded 0.759
+held-out insight     vs wiki : | old AUC clean 0.957 degraded 0.759 | new AUC clean 0.919 degraded 0.740
+old: pooled AUC clean 0.841 degraded 0.630 | real photos flagged at p>0.5: clean 0.409 degraded 0.777 | fakes caught at p>0.5: clean 0.842 degraded 0.922
+new: pooled AUC clean 0.751 degraded 0.564 | real photos flagged at p>0.5: clean 0.733 degraded 0.887 | fakes caught at p>0.5: clean 0.913 degraded 0.922

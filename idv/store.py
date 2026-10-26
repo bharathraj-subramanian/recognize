@@ -1,0 +1,95 @@
+"""SQLite store: cases, reviewer decisions, audit log, and embeddings for duplicate search
+(numpy cosine; replaces Postgres/pgvector in the 48-hour cut)."""
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+import time
+from pathlib import Path
+
+import numpy as np
+
+from .schema import Case
+
+DB_PATH = Path(os.environ.get("IDV_DB", Path(__file__).resolve().parent.parent / "data" / "idv.db"))
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS cases(case_id TEXT PRIMARY KEY, risk INTEGER, band TEXT, created_at REAL, body TEXT);
+CREATE TABLE IF NOT EXISTS decisions(id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT, verdict TEXT,
+  reason_code TEXT, note TEXT, reviewer TEXT, at REAL);
+CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, at REAL, actor TEXT, action TEXT,
+  case_id TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS embeddings(id INTEGER PRIMARY KEY AUTOINCREMENT, case_id TEXT, kind TEXT,
+  identity TEXT, vec BLOB);
+"""
+
+
+def connect(path: Path | str | None = None) -> sqlite3.Connection:
+    p = Path(path or DB_PATH)
+    if str(p) != ":memory:":
+        p.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(p))
+    con.executescript(_SCHEMA)
+    return con
+
+
+def audit(con, actor: str, action: str, case_id: str = "", detail: str = "") -> None:
+    con.execute("INSERT INTO audit(at,actor,action,case_id,detail) VALUES(?,?,?,?,?)",
+                (time.time(), actor, action, case_id, detail))
+    con.commit()
+
+
+def save_case(con, case: Case) -> None:
+    case.created_at = case.created_at or time.time()
+    con.execute("INSERT OR REPLACE INTO cases VALUES(?,?,?,?,?)",
+                (case.case_id, case.risk, case.band, case.created_at, case.model_dump_json()))
+    con.commit()
+    models = sorted({c.model_version for c in case.checks})
+    audit(con, "system", "case_scored", case.case_id, json.dumps({"models": models}))
+
+
+def get_case(con, case_id: str) -> Case | None:
+    row = con.execute("SELECT body FROM cases WHERE case_id=?", (case_id,)).fetchone()
+    return Case.model_validate_json(row[0]) if row else None
+
+
+def list_cases(con, band: str | None = None) -> list[Case]:
+    if band:
+        rows = con.execute("SELECT body FROM cases WHERE band=?", (band,)).fetchall()
+    else:
+        rows = con.execute("SELECT body FROM cases").fetchall()
+    cases = [Case.model_validate_json(r[0]) for r in rows]
+    return sorted(cases, key=lambda c: (c.risk is None, -(c.risk or 0)))
+
+
+def add_decision(con, case_id: str, verdict: str, reason_code: str, note: str, reviewer: str) -> None:
+    if not reason_code:
+        raise ValueError("reason_code is mandatory")
+    con.execute("INSERT INTO decisions(case_id,verdict,reason_code,note,reviewer,at) VALUES(?,?,?,?,?,?)",
+                (case_id, verdict, reason_code, note, reviewer, time.time()))
+    con.commit()
+    audit(con, reviewer, f"decision:{verdict}", case_id, reason_code)
+
+
+def add_embedding(con, case_id: str, kind: str, identity: str, vec) -> None:
+    v = np.asarray(vec, dtype=np.float32)
+    v = v / (np.linalg.norm(v) or 1.0)
+    con.execute("INSERT INTO embeddings(case_id,kind,identity,vec) VALUES(?,?,?,?)",
+                (case_id, kind, identity, v.tobytes()))
+    con.commit()
+
+
+def find_duplicates(con, kind: str, vec, identity: str, threshold: float, exclude_case: str = ""):
+    """Return [(case_id, similarity, other_identity)] above threshold linked to a *different* identity."""
+    v = np.asarray(vec, dtype=np.float32)
+    v = v / (np.linalg.norm(v) or 1.0)
+    hits = []
+    for case_id, ident, blob in con.execute(
+            "SELECT case_id, identity, vec FROM embeddings WHERE kind=?", (kind,)):
+        if case_id == exclude_case or ident == identity:
+            continue
+        sim = float(v @ np.frombuffer(blob, dtype=np.float32))
+        if sim >= threshold:
+            hits.append((case_id, sim, ident))
+    return sorted(hits, key=lambda h: -h[1])

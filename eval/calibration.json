@@ -1,0 +1,9 @@
+{
+  "voice_cls": {
+    "model": "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification",
+    "a": 1.9782332036883348,
+    "b": 2.3715626216086565,
+    "n": 158,
+    "note": "Platt on small public samples; prior 0.5; not a real-world calibration"
+  }
+}

@@ -1,0 +1,13 @@
+dev leave-one-source-out clip_layers=(24,) forensic=True C=0.01: mean AUC 0.849 mean acc 0.718
+dev leave-one-source-out clip_layers=(16, 20) forensic=True C=0.01: mean AUC 0.875 mean acc 0.740
+dev leave-one-source-out clip_layers=(12, 16, 20, 24) forensic=True C=0.01: mean AUC 0.877 mean acc 0.735
+dev leave-one-source-out clip_layers=() forensic=True C=0.1: mean AUC 0.685 mean acc 0.636
+dev leave-one-source-out clip_layers=(16, 20) forensic=False C=0.01: mean AUC 0.875 mean acc 0.731
+dev leave-one-source-out clip_layers=(12, 16, 20, 24) forensic=True C=0.001: mean AUC 0.877 mean acc 0.726
+SELECTED clip_layers=(12, 16, 20, 24) forensic=True C=0.01
+  held-out CocoGlide         : AUC 0.791 acc 0.628 (edits caught 0.26, real flagged 0.02)
+  held-out OpenSDID_SD1.5    : AUC 0.876 acc 0.771 (edits caught 0.95, real flagged 0.41)
+  held-out OpenSDID_SDXL     : AUC 0.970 acc 0.908 (edits caught 0.88, real flagged 0.06)
+  held-out SAGI-D            : AUC 0.872 acc 0.631 (edits caught 0.31, real flagged 0.06)
+SEALED ['OpenSDID_Flux.1', 'TGIF2_flux1dev']: AUC 0.728 acc 0.716 (edits caught 0.47, real flagged 0.04)
+DOCUMENT forgery set (never trained on, n=192): AUC 0.482 acc 0.542 (forged caught 1.00, real flagged 0.92)

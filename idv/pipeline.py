@@ -1,0 +1,136 @@
+"""run_case: collect checks from workers, apply rules + fusion, build explanation, persist.
+
+Model-backed workers (face/voice) are optional: pass their Check objects in `extra_checks`
+(or let `workers.face`/`workers.voice` produce them once implemented). A missing model
+simply means that modality is absent, which fusion handles."""
+from __future__ import annotations
+
+import time
+import uuid
+from pathlib import Path
+
+from . import models, store
+from .explain import build_explanation
+from .fusion import fuse
+from .schema import Case, Check
+from .workers.consistency import DUPLICATE_THRESHOLD as FACE_DUP_THRESHOLD, VOICE_DUPLICATE_THRESHOLD as VOICE_DUP_THRESHOLD
+from .workers.consistency import check_digits, check_duplicate, check_face_match, check_head_turn
+from .workers.document import analyze_document
+from .workers import face, voice
+from .workers.metadata import analyze_metadata
+
+
+def run_case(*, claimed: dict | None = None, image_path: str | Path | None = None,
+             mrz_lines: list[str] | None = None, printed_fields: dict | None = None,
+             challenge_digits: str | None = None, transcript: str | None = None,
+             doc_embedding=None, selfie_embedding=None, voice_embedding=None,
+             selfie_path=None, doc_image_path=None, video_path=None, audio_path=None,
+             challenge_direction: str | None = None, mirrored_video: bool = False,
+             extra_checks: list[Check] | None = None, con=None, case_id: str | None = None) -> Case:
+    """Raw-file arguments (selfie_path, doc_image_path, video_path, audio_path) run the real face/voice
+    workers. Precomputed arguments (transcript, *_embedding, extra_checks) still work and take precedence."""
+    t0 = time.perf_counter()
+    claimed = claimed or {}
+    case_id = case_id or "c_" + uuid.uuid4().hex[:8].upper()
+    checks: list[Check] = list(extra_checks or [])
+    timings: dict[str, int] = {}
+
+    def timed(name, fn):
+        s = time.perf_counter()
+        out = fn()
+        timings[name] = int((time.perf_counter() - s) * 1000)
+        return out
+
+    errors: dict[str, str] = {}
+
+    def guarded(name, fn):
+        """Run a worker; a failure makes that modality absent (recorded on the case) instead of crashing."""
+        try:
+            return timed(name, fn)
+        except Exception as e:
+            # A memory spike: free the GPU cache and retry; if the GPU fails again, move this process to the CPU and retry.
+            for recover in (models.free_gpu_cache, models.use_cpu):
+                if not models.is_memory_error(e):
+                    break
+                recover()
+                try:
+                    return timed(name, fn)
+                except Exception as e2:
+                    e = e2
+            errors[name] = f"{type(e).__name__}: {e}"[:300]
+            return None
+
+    audio_src = audio_path or video_path
+    if selfie_path:
+        r = guarded("face_image", lambda: face.analyze_face_image(selfie_path))
+        if r:
+            checks += r[0]
+            selfie_embedding = selfie_embedding if selfie_embedding is not None else r[1]
+    if video_path:
+        r = guarded("face_video", lambda: face.analyze_face_video(video_path, mirrored=mirrored_video))
+        if r:
+            vchecks, turn, best = r
+            checks += vchecks
+            if challenge_direction:
+                checks.append(check_head_turn(challenge_direction, turn))
+            if selfie_embedding is None and best is not None:
+                selfie_embedding = guarded("face_embed", lambda: face.embed(best))
+    if doc_image_path and doc_embedding is None:
+        doc_embedding = guarded("doc_portrait", lambda: face.embed(doc_image_path))
+    if audio_src:
+        x = guarded("audio_load", lambda: voice.load_audio(audio_src))
+        if x is not None:
+            checks += guarded("voice", lambda: voice.analyze_voice(audio_src, x=x)) or []
+            if challenge_digits is not None and transcript is None:
+                asr = guarded("asr", lambda: voice.transcribe(audio_src, x=x))
+                if asr:
+                    transcript, asr_conf = asr
+                    checks.append(check_digits(challenge_digits, transcript, asr_conf))
+                    challenge_digits = None  # already checked
+            if voice_embedding is None:
+                voice_embedding = guarded("speaker", lambda: voice.speaker_embedding(audio_src, x=x))
+
+    # Metadata for every supplied image (a generated document photo matters as much as the selfie). Per check ID keep the
+    # most suspicious result and record which image it came from.
+    sources = [(role, p) for role, p in (("image", image_path), ("selfie", selfie_path), ("document", doc_image_path)) if p]
+    if sources:
+        merged: dict[str, Check] = {}
+        for role, path in sources:
+            for c in guarded(f"metadata_{role}", lambda path=path: analyze_metadata(path)) or []:
+                c.detail["source"] = role
+                if c.check_id not in merged or c.llr_contribution > merged[c.check_id].llr_contribution:
+                    merged[c.check_id] = c
+        checks += list(merged.values())
+
+    if mrz_lines:
+        doc_checks, _ = timed("document", lambda: analyze_document(mrz_lines, printed_fields))
+        checks += doc_checks
+
+    if challenge_digits is not None and transcript is not None:
+        checks.append(check_digits(challenge_digits, transcript))
+
+    if doc_embedding is not None and selfie_embedding is not None:
+        checks.append(check_face_match(doc_embedding, selfie_embedding))
+
+    # Without a claimed name or document number there is no identity to compare: a repeat upload of the same person would
+    # look like "same face, different identity" (R5). So no duplicate check and nothing remembered for such a case.
+    identity = str(claimed.get("doc_number") or claimed.get("name") or "")
+    if con is not None and identity and (selfie_embedding is not None or voice_embedding is not None):
+        hits = []
+        if selfie_embedding is not None:
+            hits += store.find_duplicates(con, "face", selfie_embedding, identity, FACE_DUP_THRESHOLD, exclude_case=case_id)
+        if voice_embedding is not None:
+            hits += store.find_duplicates(con, "voice", voice_embedding, identity, VOICE_DUP_THRESHOLD, exclude_case=case_id)
+        checks.append(check_duplicate(sorted(hits, key=lambda h: -h[1])))
+
+    risk, band, fired, mods = fuse(checks)
+    case = Case(case_id=case_id, risk=risk, band=band, modalities_used=mods, checks=checks,
+                rules_fired=fired, explanation=build_explanation(checks), claimed=claimed, worker_errors=errors,
+                timings_ms={**timings, "total": int((time.perf_counter() - t0) * 1000)})
+    if con is not None:
+        store.save_case(con, case)
+        if identity and selfie_embedding is not None:
+            store.add_embedding(con, case_id, "face", identity, selfie_embedding)
+        if identity and voice_embedding is not None:
+            store.add_embedding(con, case_id, "voice", identity, voice_embedding)
+    return case

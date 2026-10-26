@@ -1,0 +1,71 @@
+# Multimodal Synthetic Identity Verification — 48-hour cut
+
+Layered evidence fusion: per-modality checks + cross-modal consistency checks (with a random challenge)
+-> quality-weighted LLR fuser -> 0-100 risk, rules R1-R7, abstention, and a reviewer dashboard where every
+explanation sentence cites a check ID. See `PROGRESS.md` for status, decisions and next steps.
+
+## Run
+```
+python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python -m eval.train_fuser      # trains eval/fuser.json, writes eval/reports/
+.venv\Scripts\python -m eval.seed_demo        # six demo scenarios into data/idv.db
+.venv\Scripts\streamlit run app.py          # New case page accepts raw uploads; click "Load models now" in the sidebar first
+.venv\Scripts\python -m pytest tests
+```
+
+## One command for everything
+```
+.venv\Scripts\python -m scripts.pipeline all        # compile + full test suite + dashboard load + demo scenarios (throwaway database)
+.venv\Scripts\python -m scripts.pipeline check      # compile + tests only
+.venv\Scripts\python -m scripts.pipeline app        # dashboard on localhost only
+.venv\Scripts\python -m scripts.pipeline demo       # seed the six demo scenarios into data/idv.db
+.venv\Scripts\python -m scripts.pipeline bundle     # pack the code for Colab (dist/colab_bundle.zip + checksum)
+```
+Steps run in the order given and the first failure stops the run with a non-zero exit code.
+
+## Real models (needs `eval/face_probe.json`: run `python -m eval.fetch_samples --probe && python -m eval.train_face_probe`)
+`run_case(selfie_path=..., doc_image_path=..., video_path=..., audio_path=..., challenge_digits=..., challenge_direction=...)`
+runs: MTCNN + frozen CLIP ViT-L/14 probe (generated-face score), InceptionResnetV1 embeddings (match + duplicates), Silero VAD +
+XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Measured performance, including where it is weak, is in
+`PROGRESS.md` ("Measured detector performance"). Re-measure with `python -m eval.fetch_samples && python -m eval.eval_detectors`.
+
+## Measured results (details and caveats in `PROGRESS.md` and `eval/reports/`)
+- **Any angle:** faces are found and turned upright from EXIF tags, quarter turns and 45-degree steps (an orientation head picks the
+  upright reading, then the eye line levels it). 316 held-out faces x 10 angles (0 to 270, upside-down included): **96.5-98.7% at every
+  angle**, 97.8% overall (`eval/reports/orientation_metrics.txt`).
+- **Voice under real-world audio (previous head, `eval/voice_probe_v1.json`):** a probe on frozen XLS-R features, trained on clean, noisy
+  and codec-degraded audio from 2 datasets. Held-out speakers of those datasets,
+  24 conditions (clean, AAC, MP3, Opus 12 kbps, mu-law, 10 dB noise, two unseen codecs): **90.2-98.9% accuracy, 21 of 24 at 95% or more**;
+  the original model scored 47.6-94.7% on the same audio (`eval/reports/voice_probe_metrics.txt`). Windows' built-in speech engine,
+  which it never saw, is flagged on 18 of 18 clips, clean and compressed.
+- **Voice on a dataset it never saw:** the shipped voice head is trained on 6 public anti-spoofing datasets (English and Portuguese,
+  clean and codec-compressed attacks). On sealed ASVspoof5: **77.2% mean accuracy over 8 audio conditions, AUC 0.92** (the original
+  model: 69.6%). A head trained on only 2 datasets does as well there (80.1%), so the extra data buys coverage of those attack types,
+  not better generalisation (`eval/reports/voice_multi_metrics.txt`).
+- **AI-generated faces:** a probe on five intermediate CLIP layers, trained on 9 public real and generated face sources (clean and
+  degraded copies). Sealed test on a generator and real set it never saw (DALL-E 2 vs IMDB): **AUC 0.965, 90.8% accuracy, 8% of real
+  faces flagged**; 89.9% on degraded copies. Local labelled samples: 0% of real faces flagged (the previous probe flagged 54%).
+  It does not generalise to every unseen generator family (a held-out StyleGAN1 fold scores AUC 0.40).
+- On a dataset it never saw, voice accuracy is 72-82% per condition, well below the 90-99% seen on new speakers of known datasets;
+  the score ranks well (AUC 0.92) but the fixed cut-off does not transfer, so a deployment should recalibrate it. The generated-face check is
+  unreliable on low-quality photos: when input quality is below 0.5 the explanation says so, and the case abstains rather than rejects.
+
+## Honest limitations
+- The face and voice detectors are real but **weak and measured only on small public samples**; the face probe misses some
+  unseen generator families (see above). A photo-edit detector was
+  trained (`colab/tamper.py`) but is not shipped: on identity documents it is at chance (AUC 0.48) and flags 92% of genuine ones
+  (`eval/reports/tamper_metrics.txt`). Real human speech has been tested on one phone recording from one speaker.
+- The demo cases still seed simulated detector outputs (`eval/seed_demo.py`). The metadata, MRZ, challenge, face-match and duplicate checks are real code.
+- The fuser is trained on **simulated composed cases**; its ECE/AUC validate the fusion plumbing only and are
+  not evidence of real-world detection accuracy.
+- No live capture client; the challenge digits are checked against a transcript supplied by the caller.
+
+## Licence register (check before any commercial use)
+| Component | Licence note |
+|---|---|
+| InsightFace weights (ArcFace buffalo_l) | non-commercial research only |
+| Ultralytics YOLO | AGPL-3.0 — avoided |
+| TruFor / CAT-Net and several forensics repos | check each repo; often research-only |
+| facenet-pytorch (MIT code; VGGFace2-trained weights: check dataset terms), CLIP (MIT), WavLM-sv (MIT), faster-whisper, Silero VAD | MIT / Apache-2.0 |
+| Gustking XLS-R deepfake classifier | Apache-2.0 (training data unknown) |
+| FF++, DFDC, Celeb-DF, DF40, FakeAVCeleb | request forms, research use |

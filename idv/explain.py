@@ -1,0 +1,107 @@
+"""Faithful explanations (PDF 6.5 Phase 3 step 5): templated sentences built only
+from check records, ranked by |LLR|. A sentence without a valid citation is dropped."""
+from __future__ import annotations
+
+from typing import Callable
+
+from .rules import CHECK_TO_RULE, RULES, strong_detector_hits
+from .schema import Check, ExplanationLine
+
+
+def _span_txt(c: Check) -> str:
+    if not c.spans:
+        return ""
+    s = max(c.spans, key=lambda x: x.score)
+    return f" between {s.start_s:.1f} s and {s.end_s:.1f} s"
+
+
+LOW_QUALITY = 0.5   # same cut-off as the abstention rule: below it a modality does not count as "good"
+
+# check_id -> (sentence when risky, sentence when reassuring)
+TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
+    "FACE.IMG.GENERATED": lambda c: (
+        f"The face image shows traces of AI generation (p={c.p_synthetic:.2f}).",
+        "The face image shows no strong generation traces."),
+    "FACE.VIDEO.TEMPORAL": lambda c: (
+        f"The face video looks synthetic across sampled frames (p={c.p_synthetic:.2f}).",
+        "The face video looks natural across sampled frames."),
+    "VOICE.SPOOF.CLS": lambda c: (
+        f"The voice shows synthetic-speech traces{_span_txt(c)}.",
+        "The voice shows no synthetic-speech traces."),
+    "DOC.TAMPER.MAP": lambda c: (
+        "The document shows signs of local tampering.",
+        "No document tampering was localised."),
+    "DOC.MRZ.INTEGRITY": lambda c: (
+        "The machine-readable zone fails its ICAO 9303 check digits.",
+        "The machine-readable zone passes all ICAO 9303 check digits."),
+    "DOC.MRZ.EXPIRY": lambda c: (
+        "The document has expired.", "The document is within its validity period."),
+    "DOC.FIELD.MRZ_VS_VISUAL": lambda c: (
+        "Fields in the machine-readable zone contradict the printed fields.",
+        "Machine-readable and printed fields agree."),
+    "META.PROVENANCE.AI": lambda c: (
+        "Embedded provenance metadata declares the image as AI-generated.",
+        "No declared AI-provenance metadata was found."),
+    "META.EXIF.COHERENCE": lambda c: (
+        "Image metadata is internally inconsistent.", "Image metadata is coherent."),
+    "XMODAL.CHALLENGE.DIGITS": lambda c: (
+        "The spoken digits did not match the challenge.",
+        "The spoken digits matched the live challenge."),
+    "XMODAL.CHALLENGE.HEAD": lambda c: (
+        "The head turn did not match the requested direction.",
+        "The head turn matched the requested direction."),
+    "XMODAL.FACE_MATCH": lambda c: (
+        "The selfie does not match the document portrait closely enough.",
+        "The selfie matches the document portrait."),
+    "XMODAL.DUPLICATE": lambda c: (
+        "The same face or document number is already linked to a different identity.",
+        "No conflicting prior applications were found."),
+    "XMODAL.DOB_VS_AGE": lambda c: (
+        "The document date of birth is implausible for the apparent age.",
+        "The document date of birth is plausible for the apparent age."),
+}
+
+
+def build_explanation(checks: list[Check], max_lines: int = 6) -> list[ExplanationLine]:
+    ranked = sorted(checks, key=lambda c: abs(c.llr_contribution), reverse=True)
+    lines: list[ExplanationLine] = []
+    strong = {c.check_id for c in strong_detector_hits(checks)}
+    for c in ranked:
+        tpl = TEMPLATES.get(c.check_id)
+        if tpl is None or abs(c.llr_contribution) < 0.05:
+            continue
+        risky, ok = tpl(c)
+        text = risky if c.llr_contribution > 0 else ok
+        if c.kind == "artifact" and c.quality < LOW_QUALITY:   # detectors lose their cues on poor input (measured on face and voice)
+            text += f" The input quality is low (q={c.quality:.2f}), so this is weak evidence."
+        rid = CHECK_TO_RULE.get(c.check_id)
+        if c.passed is False and rid:
+            tag = " [policy]" if RULES[rid].policy else ""
+            text += f" (rule {rid}{tag})"
+        if c.check_id in strong:
+            text += " (rule R8: a confident single detector sends the case to review)"
+        lines.append(ExplanationLine(text=text, cites=[c.check_id]))
+        if len(lines) >= max_lines:
+            break
+    return validate_explanation(lines, checks)
+
+
+def insufficient_hint(checks: list[Check]) -> str:
+    """Why a case abstained and what to add: a verdict needs two independent kinds of usable evidence."""
+    from .fusion import usable_modalities
+    have = sorted(usable_modalities(checks))
+    sources = {c.detail.get("source") for c in checks if c.detail.get("source")}
+    ask = []
+    if "selfie" not in sources:
+        ask.append("a selfie (it is compared with the face on the ID card)")
+    if "document" not in sources:
+        ask.append("the ID card photo")
+    ask.append("a voice recording or a short video for more evidence")
+    return (f"A verdict needs at least two independent kinds of evidence; this case has "
+            f"{', '.join(have) if have else 'none that is usable'}. Add " + "; ".join(ask) + ".")
+
+
+def validate_explanation(lines: list[ExplanationLine], checks: list[Check]) -> list[ExplanationLine]:
+    """Drop any sentence with no citation or a citation to a check that does not exist."""
+    known = {c.check_id for c in checks}
+    return [l for l in lines if l.cites and all(cid in known for cid in l.cites)]

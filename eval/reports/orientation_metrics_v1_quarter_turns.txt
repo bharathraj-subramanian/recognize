@@ -1,0 +1,12 @@
+held-out faces: 320 (no face even upright: 7), 313 per angle
+angle     0: 0.990
+angle    20: 0.965
+angle   -30: 0.939
+angle    45: 0.869
+angle   -60: 0.933
+angle    90: 0.990
+angle   135: 0.872
+angle   180: 0.990
+angle  -150: 0.952
+angle   270: 0.981
+overall: 0.9482 (tolerance 20.0 deg)

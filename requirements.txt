@@ -1,0 +1,21 @@
+# core
+streamlit>=1.38
+pydantic>=2.6
+numpy
+scipy
+scikit-learn
+pillow
+opencv-python-headless
+matplotlib
+pyarrow
+pytest
+# real models (each check degrades gracefully if missing)
+# pip install torch==2.6.0 torchvision==0.21.0 torchaudio --index-url https://download.pytorch.org/whl/cu124
+transformers>=5
+safetensors
+soundfile
+faster-whisper
+silero-vad
+onnxruntime
+huggingface_hub
+# pip install --no-deps facenet-pytorch   (--no-deps: it would otherwise replace the CUDA torch build)

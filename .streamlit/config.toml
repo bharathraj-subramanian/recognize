@@ -1,0 +1,6 @@
+[server]
+address = "localhost"   # no auth yet: never listen on the network (see docs/RLS-POLICIES.md)
+maxUploadSize = 100
+
+[browser]
+gatherUsageStats = false

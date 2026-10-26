@@ -1,0 +1,1 @@
+{"id": "bharathraj20parimala/idv-detector-training", "title": "idv detector training", "code_file": "run_all.py", "language": "python", "kernel_type": "script", "is_private": true, "enable_gpu": true, "enable_internet": true, "dataset_sources": ["bharathraj20parimala/idv-scripts"], "competition_sources": [], "kernel_sources": []}

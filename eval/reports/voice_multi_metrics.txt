@@ -1,0 +1,64 @@
+dev (leave-one-dataset-out) layers=(6,) C=0.1: mean accuracy over 5 datasets x 8 conditions = 0.810
+dev (leave-one-dataset-out) layers=(3,) C=0.1: mean accuracy over 5 datasets x 8 conditions = 0.740
+dev (leave-one-dataset-out) layers=(9,) C=0.1: mean accuracy over 5 datasets x 8 conditions = 0.792
+dev (leave-one-dataset-out) layers=(12,) C=0.1: mean accuracy over 5 datasets x 8 conditions = 0.785
+dev (leave-one-dataset-out) layers=(6,) C=0.01: mean accuracy over 5 datasets x 8 conditions = 0.796
+dev (leave-one-dataset-out) layers=(6, 12) C=0.01: mean accuracy over 5 datasets x 8 conditions = 0.792
+dev (leave-one-dataset-out) layers=(3, 6, 9, 12) C=0.01: mean accuracy over 5 datasets x 8 conditions = 0.796
+dev (leave-one-dataset-out) layers=(3, 6, 9, 12) C=0.001: mean accuracy over 5 datasets x 8 conditions = 0.780
+SELECTED layers=(6,) C=0.1
+held-out dataset condition          probe acc probe AUC original acc
+asv19            clean                  0.935     0.986        0.935
+asv19            aac64                  0.940     0.987        0.930
+asv19            mp3_48                 0.940     0.988        0.845
+asv19            opus12                 0.940     0.979        0.865
+asv19            mulaw8k                0.915     0.979        0.925
+asv19            noise10dB              0.880     0.942        0.610
+asv19            g722_heldout           0.940     0.983        0.950
+asv19            adpcm_ms_heldout       0.920     0.975        0.935
+asv19            MEAN / WORST           0.926 (worst 0.880) | original mean 0.874
+asv21            clean                  0.859     0.982        0.796
+asv21            aac64                  0.869     0.981        0.806
+asv21            mp3_48                 0.859     0.986        0.869
+asv21            opus12                 0.686     0.946        0.723
+asv21            mulaw8k                0.885     0.981        0.869
+asv21            noise10dB              0.785     0.939        0.660
+asv21            g722_heldout           0.838     0.976        0.796
+asv21            adpcm_ms_heldout       0.853     0.974        0.864
+asv21            MEAN / WORST           0.829 (worst 0.686) | original mean 0.798
+brspeech         clean                  0.832     0.954        0.745
+brspeech         aac64                  0.832     0.943        0.745
+brspeech         mp3_48                 0.825     0.936        0.708
+brspeech         opus12                 0.745     0.864        0.730
+brspeech         mulaw8k                0.774     0.837        0.745
+brspeech         noise10dB              0.818     0.891        0.270
+brspeech         g722_heldout           0.825     0.905        0.752
+brspeech         adpcm_ms_heldout       0.788     0.762        0.745
+brspeech         MEAN / WORST           0.805 (worst 0.745) | original mean 0.680
+gary             clean                  0.664     0.899        0.764
+gary             aac64                  0.686     0.921        0.807
+gary             mp3_48                 0.657     0.913        0.579
+gary             opus12                 0.814     0.890        0.700
+gary             mulaw8k                0.629     0.841        0.850
+gary             noise10dB              0.621     0.706        0.486
+gary             g722_heldout           0.636     0.868        0.743
+gary             adpcm_ms_heldout       0.593     0.801        0.786
+gary             MEAN / WORST           0.663 (worst 0.593) | original mean 0.714
+itw              clean                  0.854     0.987        0.903
+itw              aac64                  0.870     0.965        0.805
+itw              mp3_48                 0.870     0.977        0.784
+itw              opus12                 0.849     0.974        0.908
+itw              mulaw8k                0.800     0.990        0.892
+itw              noise10dB              0.784     0.914        0.503
+itw              g722_heldout           0.773     0.977        0.935
+itw              adpcm_ms_heldout       0.816     0.976        0.903
+itw              MEAN / WORST           0.827 (worst 0.773) | original mean 0.829
+asv5 (SEALED)    clean                  0.785     0.934        0.690
+asv5 (SEALED)    aac64                  0.765     0.932        0.745
+asv5 (SEALED)    mp3_48                 0.785     0.935        0.790
+asv5 (SEALED)    opus12                 0.715     0.938        0.620
+asv5 (SEALED)    mulaw8k                0.785     0.926        0.670
+asv5 (SEALED)    noise10dB              0.730     0.878        0.695
+asv5 (SEALED)    g722_heldout           0.820     0.934        0.695
+asv5 (SEALED)    adpcm_ms_heldout       0.790     0.917        0.665
+asv5 (SEALED)    MEAN / WORST           0.772 (worst 0.715) | original mean 0.696

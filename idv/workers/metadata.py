@@ -1,0 +1,84 @@
+"""Metadata worker (PDF 4.1 / Phase 1 step 5). Rules output signed LLRs; presence of an AI
+declaration is near-conclusive, absence of EXIF is ~neutral (screenshots/messengers strip it)."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from ..schema import Check
+
+AI_SOURCE_TYPES = (b"trainedalgorithmicmedia", b"compositewithtrainedalgorithmicmedia", b"algorithmicmedia")
+GENERATOR_WORDS = ("stable diffusion", "midjourney", "dall-e", "dall·e", "firefly", "comfyui", "automatic1111",
+                   "imagen", "gemini", "flux", "sdxl")
+PNG_PARAM_KEYS = ("parameters", "prompt", "workflow", "sd-metadata", "invokeai")
+
+
+def _png_text(path: Path) -> dict[str, str]:
+    from PIL import Image
+
+    try:
+        with Image.open(path) as im:
+            return {str(k): str(v) for k, v in (im.info or {}).items() if isinstance(v, (str, bytes))}
+    except Exception:
+        return {}
+
+
+def _exif(path: Path) -> dict[int, object]:
+    from PIL import Image
+
+    try:
+        with Image.open(path) as im:
+            return dict(im.getexif() or {})
+    except Exception:
+        return {}
+
+
+def declared_ai(path: Path) -> list[str]:
+    """Return human-readable reasons the file declares AI generation (empty if none)."""
+    reasons: list[str] = []
+    raw = path.read_bytes()
+    low = raw.lower()
+    if any(t in low for t in AI_SOURCE_TYPES):
+        reasons.append("IPTC/XMP DigitalSourceType declares AI-generated media")
+    if b"c2pa" in low or b"jumb" in low:
+        if any(w.encode() in low for w in GENERATOR_WORDS) or b"trainedalgorithmicmedia" in low:
+            reasons.append("C2PA manifest with an AI-generation assertion (unvalidated heuristic)")
+    for k, v in _png_text(path).items():
+        if k.lower() in PNG_PARAM_KEYS and re.search(r"steps:|sampler|cfg scale|\"class_type\"|seed", str(v), re.I):
+            reasons.append(f"PNG text chunk '{k}' carries generator parameters")
+    exif = _exif(path)
+    software = str(exif.get(0x0131, "")).lower()
+    if any(w in software for w in GENERATOR_WORDS):
+        reasons.append(f"EXIF Software tag names a generator ({software[:40]})")
+    return reasons
+
+
+def analyze_metadata(path: str | Path, session_time: float | None = None) -> list[Check]:
+    p = Path(path)
+    checks: list[Check] = []
+    reasons = declared_ai(p)
+    if reasons:
+        checks.append(Check(check_id="META.PROVENANCE.AI", modality="metadata", kind="consistency",
+                            passed=False, llr_contribution=6.0, quality=1.0,
+                            observed="; ".join(reasons), model_version="meta-rules@1",
+                            detail={"reasons": reasons}))
+    else:
+        checks.append(Check(check_id="META.PROVENANCE.AI", modality="metadata", kind="consistency",
+                            passed=True, llr_contribution=0.0, quality=1.0,
+                            observed="no declared AI provenance", model_version="meta-rules@1"))
+
+    exif = _exif(p)
+    camera = bool(exif.get(0x010F) or exif.get(0x0110))
+    has_dt = bool(exif.get(0x9003) or exif.get(0x0132))
+    if not exif:
+        llr, note = 0.0, "no EXIF (neutral: screenshots and messengers strip it)"
+    elif camera and has_dt:
+        llr, note = -0.6, "camera make/model and capture time present"
+    elif camera and not has_dt:
+        llr, note = 0.4, "camera make/model without a capture time"
+    else:
+        llr, note = 0.0, "partial EXIF"
+    checks.append(Check(check_id="META.EXIF.COHERENCE", modality="metadata", kind="consistency",
+                        passed=llr <= 0, llr_contribution=llr, quality=1.0, observed=note,
+                        model_version="meta-rules@1"))
+    return checks

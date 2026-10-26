@@ -1,0 +1,31 @@
+set/condition              base AUC base acc | probe AUC probe acc
+asv/clean                     0.987    0.943 |     0.998     0.982
+asv/aac64                     0.987    0.947 |     0.996     0.973
+asv/mp3_48                    0.993    0.887 |     0.997     0.980
+asv/opus12                    0.984    0.890 |     0.987     0.902
+asv/mulaw8k                   0.988    0.938 |     0.995     0.968
+asv/noise10dB                 0.972    0.622 |     0.986     0.933
+asv/g722_heldout              0.988    0.943 |     0.996     0.977
+asv/adpcm_ms_heldout          0.987    0.940 |     0.992     0.952
+itw/clean                     0.983    0.881 |     0.999     0.989
+itw/aac64                     0.978    0.785 |     0.999     0.985
+itw/mp3_48                    0.976    0.772 |     0.999     0.989
+itw/opus12                    0.971    0.910 |     0.998     0.985
+itw/mulaw8k                   0.979    0.861 |     0.998     0.972
+itw/noise10dB                 0.838    0.476 |     0.995     0.953
+itw/g722_heldout              0.986    0.917 |     1.000     0.981
+itw/adpcm_ms_heldout          0.982    0.883 |     0.995     0.947
+gary/clean                    0.825    0.751 |     0.999     0.985
+gary/aac64                    0.850    0.706 |     0.999     0.985
+gary/mp3_48                   0.896    0.572 |     0.996     0.981
+gary/opus12                   0.722    0.651 |     0.997     0.963
+gary/mulaw8k                  0.848    0.773 |     0.992     0.974
+gary/noise10dB                0.399    0.509 |     0.992     0.952
+gary/g722_heldout             0.759    0.684 |     0.999     0.974
+gary/adpcm_ms_heldout         0.802    0.725 |     0.990     0.952
+worst probe accuracy 0.902 | worst probe AUC 0.986 | goal (>= 0.95 everywhere): NOT met
+selected features: L6, C=0.1; test sizes per set: asv 600, itw 531, gary 269; total 31 min
+
+# Held-out SPEAKERS (asv 11, itw 9) and held-out clips (gary): never in training. itw/gary TRAIN splits were used for
+# training, so their numbers are in-domain (new speakers/clips), not out-of-domain. g722/adpcm_ms codecs were never trained on.
+# Threshold 0.5, balanced classes, base = the original Gustking classifier's own score (same audio, same crops).

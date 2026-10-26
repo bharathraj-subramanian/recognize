@@ -1,0 +1,5 @@
+held-out stylegan: n=650 AUC=0.697 EER=0.371
+held-out text2img: n=480 AUC=0.922 EER=0.165
+held-out inpainting: n=480 AUC=0.987 EER=0.067
+held-out insight: n=480 AUC=0.957 EER=0.133
+pooled AUC=0.841 ECE(after Platt)=0.052

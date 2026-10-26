@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+data/idv.db
+.pytest_cache/
+data/eval_samples/
+data/face_probe/
+data/face_probe_features.npz
+.claude/skills/
+.agents/skills/
+dist/
+logs/
+models/
+data/idv.backup-*.db
+data/face_probe_degraded/
+data/orientation_features.npz
