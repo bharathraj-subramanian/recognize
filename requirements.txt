@@ -19,3 +19,6 @@ silero-vad
 onnxruntime
 huggingface_hub
 # pip install --no-deps facenet-pytorch   (--no-deps: it would otherwise replace the CUDA torch build)
+easyocr  # pip install --no-deps easyocr python-bidi shapely pyclipper scikit-image (keeps the CUDA torch)
+zxing-cpp
+cryptography

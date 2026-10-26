@@ -39,6 +39,23 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
     "DOC.FIELD.MRZ_VS_VISUAL": lambda c: (
         "Fields in the machine-readable zone contradict the printed fields.",
         "Machine-readable and printed fields agree."),
+    "DOC.QR.SIGNATURE": lambda c: (
+        "The Aadhaar QR code's UIDAI digital signature is INVALID: the card data has been altered or forged.",
+        "The Aadhaar QR code carries a valid UIDAI digital signature (the card data is genuine)."),
+    "DOC.QR.PHOTO_MATCH": lambda c: (
+        "The photo signed into the Aadhaar QR code is not the person in the selfie.",
+        "The photo signed into the Aadhaar QR code matches the selfie."),
+    "DOC.QR.FIELDS": lambda c: (
+        "The claimed name contradicts the name signed into the Aadhaar QR code.",
+        "The claimed name matches the name signed into the Aadhaar QR code."),
+    "DOC.ID.NUMBER": lambda c: (
+        f"The document number breaks its format rules ({c.observed}).",
+        f"The document number follows its format rules ({c.observed})."),
+    "DOC.FIELD.NAME_VS_CLAIM": lambda c: (
+        "The claimed name does not appear on the document.",
+        "The claimed name appears on the document."),
+    "DOC.VALIDITY": lambda c: (
+        "The document's validity date has passed.", "The document is within its printed validity date."),
     "META.PROVENANCE.AI": lambda c: (
         "Embedded provenance metadata declares the image as AI-generated.",
         "No declared AI-provenance metadata was found."),

@@ -184,6 +184,14 @@ def arcface():
     return _load("arcface", go)
 
 
+def ocr():
+    """EasyOCR English reader on the CPU (keeps the small GPU free); models come from ~/.EasyOCR, never downloaded here."""
+    def go():
+        import easyocr
+        return easyocr.Reader(["en"], gpu=False, download_enabled=False, verbose=False)
+    return _load("ocr", go)
+
+
 def whisper():
     def go():
         from faster_whisper import WhisperModel

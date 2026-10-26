@@ -17,7 +17,7 @@ class Rule:
 
 
 RULES = {
-    "R1": Rule("R1", "MRZ integrity", 85),
+    "R1": Rule("R1", "Document integrity (MRZ check digits / UIDAI signature)", 85),
     "R2": Rule("R2", "Declared AI provenance", 90),
     "R3": Rule("R3", "Challenge failure", 80),
     "R4": Rule("R4", "Face mismatch", 85),
@@ -48,6 +48,12 @@ CHECK_TO_RULE = {
     "DOC.FIELD.MRZ_VS_VISUAL": "R6",
     "XMODAL.DOB_VS_AGE": "R6",
     "DOC.MRZ.EXPIRY": "R7",
+    "DOC.QR.SIGNATURE": "R1",
+    "DOC.QR.PHOTO_MATCH": "R4",
+    "DOC.QR.FIELDS": "R6",
+    "DOC.ID.NUMBER": "R6",
+    "DOC.FIELD.NAME_VS_CLAIM": "R6",
+    "DOC.VALIDITY": "R7",
 }
 
 

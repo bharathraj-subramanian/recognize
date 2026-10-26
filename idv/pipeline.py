@@ -16,7 +16,7 @@ from .schema import Case, Check
 from .workers.consistency import FACE_THRESHOLDS, VOICE_DUPLICATE_THRESHOLD as VOICE_DUP_THRESHOLD
 from .workers.consistency import check_digits, check_duplicate, check_face_match, check_head_turn
 from .workers.document import analyze_document
-from .workers import face, voice
+from .workers import face, idcard, voice
 from .workers.metadata import analyze_metadata
 
 
@@ -119,6 +119,10 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
         # not count as strong evidence just because it resembles the ID photo.
         selfie_q = next((c.quality for c in checks if c.check_id == "FACE.IMG.GENERATED"), 1.0)
         checks.append(check_face_match(doc_embedding, selfie_embedding, quality=selfie_q, kind=face.embed_kind()))
+
+    if doc_image_path:   # Aadhaar Secure QR signature, ID-number rules, printed name, validity, passport MRZ read from the image
+        card = guarded("document_card", lambda: idcard.analyze_card(doc_image_path, selfie_embedding, claimed)) or []
+        checks += [c for c in card if not (mrz_lines and c.check_id.startswith("DOC.MRZ"))]   # typed MRZ takes precedence
 
     # Without a claimed name or document number there is no identity to compare: a repeat upload of the same person would
     # look like "same face, different identity" (R5). So no duplicate check and nothing remembered for such a case.

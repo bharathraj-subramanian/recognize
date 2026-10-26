@@ -108,6 +108,9 @@ def case_detail(case_id: str) -> None:
     st.subheader("Why")
     if case.band == "insufficient_evidence":
         st.info(insufficient_hint(case.checks), icon=":material/info:")
+    for c in case.checks:   # unreadable Aadhaar QR: not evidence either way, but the reviewer should know how to get the proof
+        if c.check_id == "DOC.QR.SIGNATURE" and c.passed is None:
+            st.info(c.observed, icon=":material/qr_code_2:")
     if not case.explanation:
         st.info("No check produced enough evidence to explain.")
     for line in case.explanation:
