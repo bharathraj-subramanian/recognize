@@ -185,10 +185,10 @@ def arcface():
 
 
 def ocr():
-    """EasyOCR English reader on the CPU (keeps the small GPU free); models come from ~/.EasyOCR, never downloaded here."""
+    """EasyOCR English reader on the CPU (keeps the small GPU free); models live in ~/.EasyOCR (~94 MB, fetched once if absent)."""
     def go():
         import easyocr
-        return easyocr.Reader(["en"], gpu=False, download_enabled=False, verbose=False)
+        return easyocr.Reader(["en"], gpu=False, verbose=False)
     return _load("ocr", go)
 
 

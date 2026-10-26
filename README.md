@@ -1,15 +1,27 @@
 # Multimodal Synthetic Identity Verification — 48-hour cut
 
 Layered evidence fusion: per-modality checks + cross-modal consistency checks (with a random challenge)
--> quality-weighted LLR fuser -> 0-100 risk, rules R1-R7, abstention, and a reviewer dashboard where every
+-> quality-weighted LLR fuser -> 0-100 risk, rules R1-R8, abstention, and a reviewer dashboard where every
 explanation sentence cites a check ID. See `PROGRESS.md` for status, decisions and next steps.
+
+## Setup (Windows, Python 3.12)
+```
+python -m venv .venv
+.venv\Scripts\pip install torch==2.6.0 torchvision==0.21.0 torchaudio --index-url https://download.pytorch.org/whl/cu124
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\pip install --no-deps facenet-pytorch easyocr      # --no-deps: both would otherwise replace the CUDA torch
+.venv\Scripts\pip install python-bidi shapely pyclipper scikit-image   # easyocr's own dependencies
+```
+First use downloads models into the usual caches (once): CLIP ViT-L/14, the XLS-R voice classifier, WavLM, Whisper base,
+EasyOCR (~94 MB in `~/.EasyOCR`) and ArcFace (174 MB; put `w600k_r50.onnx` in `models/` to skip the download).
+The small trained heads (`eval/face_probe.json`, `eval/voice_probe.json`, `eval/orientation_head.json`, `eval/fuser.json`)
+and UIDAI's public certificates (`idv/certs/uidai`) are in the repository.
 
 ## Run
 ```
-python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
-.venv\Scripts\python -m eval.train_fuser      # trains eval/fuser.json, writes eval/reports/
-.venv\Scripts\python -m eval.seed_demo        # six demo scenarios into data/idv.db
-.venv\Scripts\streamlit run app.py          # New case page accepts raw uploads; click "Load models now" in the sidebar first
+.venv\Scripts\python -m scripts.pipeline app        # dashboard on http://localhost:8501 (click "Load models now" first)
+.venv\Scripts\python -m eval.train_fuser            # retrains eval/fuser.json, writes eval/reports/
+.venv\Scripts\python -m eval.seed_demo              # six demo scenarios into data/idv.db
 .venv\Scripts\python -m pytest tests
 ```
 
@@ -23,11 +35,32 @@ python -m venv .venv && .venv\Scripts\pip install -r requirements.txt
 ```
 Steps run in the order given and the first failure stops the run with a non-zero exit code.
 
-## Real models (needs `eval/face_probe.json`: run `python -m eval.fetch_samples --probe && python -m eval.train_face_probe`)
-`run_case(selfie_path=..., doc_image_path=..., video_path=..., audio_path=..., challenge_digits=..., challenge_direction=...)`
-runs: MTCNN + frozen CLIP ViT-L/14 probe (generated-face score), InceptionResnetV1 embeddings (match + duplicates), Silero VAD +
-XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Measured performance, including where it is weak, is in
-`PROGRESS.md` ("Measured detector performance"). Re-measure with `python -m eval.fetch_samples && python -m eval.eval_detectors`.
+## What a case runs
+`run_case(selfie_path=..., doc_image_path=..., video_path=..., audio_path=..., challenge_digits=..., challenge_direction=..., claimed=...)`
+(the dashboard's New case page calls it with the uploads) runs:
+- **Face:** MTCNN detection with rotation search (any angle), frozen CLIP ViT-L/14 multi-layer probe (generated-face score),
+  ArcFace R50 embeddings for selfie-vs-ID match and duplicate search (FaceNet VGGFace2 as fallback), temporal check for video.
+- **Voice:** Silero VAD, XLS-R spoof classifier + linear probe, faster-whisper for the spoken challenge digits, WavLM speaker embedding.
+- **Document:** Aadhaar Secure QR signature (UIDAI certificates), OCR-based ID-number rules / name / validity for any card,
+  passport MRZ check digits (read from the photo or typed), ID-card portrait vs selfie.
+- **Metadata:** declared AI provenance (C2PA / generator tags), EXIF coherence.
+- **Cross-modal:** challenge digits and head turn, face match, duplicate identity (only when a name or ID number is claimed).
+Then rules R1-R8 set risk floors, the LLR fuser scores the rest, and fewer than two usable kinds of evidence abstains.
+Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.eval_detectors`.
+
+## Robustness behaviour
+- **Low memory (4 GB GPU, 8 GB RAM laptops):** weights load in fp16; a model load or step that runs out of GPU memory or RAM
+  is retried, then the process falls back to the CPU; a check that still cannot run is listed on the case, never silently dropped.
+- **Uploads:** JPG/PNG images; WAV, FLAC, MP3, M4A, OGG, WEBM, AAC, OPUS and AMR audio (phone recorders); size and length limits
+  are enforced, and recordings with under 2 s of speech are reported as such.
+- **Abstention says what is missing:** an undecided case lists the evidence to add (selfie, ID photo, voice/video) or asks for
+  a new selfie when the face is too small or unclear (quality below 0.5).
+- **Selfie quality gates the face match:** a poor selfie (e.g. a small face in a downloaded or generated picture) cannot count as
+  strong evidence just because it resembles the ID photo.
+- **Duplicates need a claimed identity:** without a name or ID number there is nothing to compare, so a person re-submitting
+  their own photos is never flagged as a "synthetic identity", and no face vector is stored for such a case.
+- **Privacy:** uploads are deleted after scoring; the database keeps check verdicts, masked document numbers and embeddings for
+  claimed identities only; nothing read from an ID card's text or QR (name, address, photo, full number) is stored.
 
 ## Measured results (details and caveats in `PROGRESS.md` and `eval/reports/`)
 - **Any angle:** faces are found and turned upright from EXIF tags, quarter turns and 45-degree steps (an orientation head picks the
@@ -76,7 +109,13 @@ XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Mea
   not flagged; they were stopped only by a low-quality selfie or a face mismatch). A photo-edit detector was
   trained (`colab/tamper.py`) but is not shipped: on identity documents it is at chance (AUC 0.48) and flags 92% of genuine ones
   (`eval/reports/tamper_metrics.txt`). Real human speech has been tested on one phone recording from one speaker.
-- The demo cases still seed simulated detector outputs (`eval/seed_demo.py`). The metadata, MRZ, challenge, face-match and duplicate checks are real code.
+- **ChatGPT-made photos are the open gap.** Two Colab retrains with ChatGPT images (GPT-4o edits and text-to-image, then
+  GPT-image-2) caught 76-95% of held-out public ChatGPT faces but still missed the user's own ChatGPT edits of real photos, and
+  were not shipped (PROGRESS.md). The product's defence for that attack is the live challenge (random head turn + spoken digits).
+- **Aadhaar signature verification is tested on a payload built and signed in UIDAI's format, not yet on a real card's QR**
+  (the user's whole-card photo was too small to decode). OCR adds about 4-9 s per ID card on the CPU.
+- The demo cases still seed simulated detector outputs (`eval/seed_demo.py`). The metadata, MRZ, document, challenge,
+  face-match and duplicate checks are real code.
 - The fuser is trained on **simulated composed cases**; its ECE/AUC validate the fusion plumbing only and are
   not evidence of real-world detection accuracy.
 - No live capture client; the challenge digits are checked against a transcript supplied by the caller.
@@ -89,4 +128,7 @@ XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Mea
 | TruFor / CAT-Net and several forensics repos | check each repo; often research-only |
 | facenet-pytorch (MIT code; VGGFace2-trained weights: check dataset terms), CLIP (MIT), WavLM-sv (MIT), faster-whisper, Silero VAD | MIT / Apache-2.0 |
 | Gustking XLS-R deepfake classifier | Apache-2.0 (training data unknown) |
+| EasyOCR, zxing-cpp, cryptography, onnxruntime | Apache-2.0 / BSD / MIT |
+| UIDAI public certificates (`idv/certs/uidai`) | published by UIDAI for offline verification of Secure QR / offline e-KYC |
+| ChatGPT-image training sets (yufan GPT4O_Image_*, Scam-AI/gpt-image-2) | used for experiments only; gpt-image-2 is CC BY-NC-SA |
 | FF++, DFDC, Celeb-DF, DF40, FakeAVCeleb | request forms, research use |

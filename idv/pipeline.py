@@ -89,8 +89,9 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
             if challenge_digits is not None and transcript is None:
                 asr = guarded("asr", lambda: voice.transcribe(audio_src, x=x))
                 if asr:
-                    transcript, asr_conf = asr
-                    checks.append(check_digits(challenge_digits, transcript, asr_conf))
+                    heard, asr_conf = asr
+                    checks.append(check_digits(challenge_digits, heard, asr_conf))
+                    transcript = heard
                     challenge_digits = None  # already checked
             if voice_embedding is None:
                 voice_embedding = guarded("speaker", lambda: voice.speaker_embedding(audio_src, x=x))

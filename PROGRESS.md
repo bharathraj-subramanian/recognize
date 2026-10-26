@@ -372,3 +372,68 @@ regression, trained on clean / noisy / codec copies, speaker-disjoint test (ASVs
   (0.33 / 0.45; the user's real photos and IDs scored 0.23-0.46, so they overlap) and caught 27% of local labelled fakes vs
   80% for the current head. Conclusion: a CLIP face-crop probe cannot separate ChatGPT *edits of real photos* that were
   cropped/re-saved. The defence for this attack in the product is the live challenge (random head turn + spoken digits).
+
+## 2026-10-26: real-file testing, ArcFace, robustness, clean-up and document checks (current state)
+Status: 114 tests pass; `python -m scripts.pipeline all` OK (tests, dashboard load, six demo scenarios). Repository:
+github.com/bharathraj-subramanian/recognize (private). The public scripts repo `idv-detector-scripts` used to fetch scripts
+into Colab was deleted on request; the scripts live in `colab/` here.
+
+### Bugs found by running the dashboard on the user's own files (all fixed, with tests)
+- "Insufficient evidence" for every case: RAM/GPU exhaustion (an 11 GB dashboard process on a 7.9 GB laptop, plus test runs
+  sharing the 4 GB GPU). A failed model load was cached as "unavailable" until restart and the face check vanished silently;
+  a GPU OOM dropped the selfie-vs-ID match. Fix: fp16 weight loading, memory errors are not cached and are raised to the
+  step, steps retry once and then move the process to the CPU, a check that still fails is listed on the case
+  (`tests/test_memory_recovery.py`).
+- Cases with only an ID photo abstained without saying why: abstaining cases now list the evidence to add
+  (`explain.insufficient_hint`, `tests/test_insufficient_hint.py`).
+- Risk 100 on the user's genuine selfie + ID: with no claimed name/number every case got its case id as "identity", so a
+  repeat upload of the same person fired R5 (synthetic identity). Now no duplicate check and no stored face vector without a
+  claimed identity (`tests/test_unclaimed_duplicate.py`); 7 stored vectors from unnamed uploads were removed from
+  `data/idv.db` (backup `data/idv.backup-20261026-1030.db`, git-ignored).
+- `.aac` phone recordings were rejected by the uploader: `.aac/.opus/.amr` accepted. Recordings with < 2 s of detected speech
+  used to drop the voice check silently; the case now reports the speech found (`tests/test_uploads.py`). The user's
+  `hvoice.aac` (58 s, loud) has 0.0 s of detectable speech on every channel mix: steady sound without pauses, likely music or
+  heavy background noise; not a decoder bug.
+
+### Face matching: FaceNet -> ArcFace R50
+- User's test folder (9 images, 3 people, 2 ChatGPT images; scored locally, nothing stored): FaceNet accepted two
+  different-person pairs (0.42, 0.46) and rejected one genuine pair (0.14): 16/20 combinations right.
+- ArcFace R50 (InsightFace buffalo_l `w600k_r50.onnx`, 174 MB, sha256 4c06341c33c2ca1f, run with onnxruntime on CPU, aligned
+  with MTCNN's 5 landmarks). Threshold 0.25 from 12,403 different-person pairs of public faces (0.1% exceed 0.191, 0.01% exceed
+  0.221); the user's genuine selfie/ID pairs scored 0.30-0.59, different people 0.00-0.21. 20/20 combinations right.
+  Thresholds are kept per embedding space and duplicates are stored per space (`consistency.FACE_THRESHOLDS`,
+  `tests/test_face_match_thresholds.py`).
+- Face-match quality now follows the selfie's quality: a ChatGPT image of the user with a small face (quality 0.37) had been
+  approved against the user's own ID; it now abstains and asks for a new selfie.
+
+### ChatGPT images (see the two experiment entries above): not solved
+- Both Colab retrains were measured and rejected; the current face head is unchanged. The live challenge is the defence.
+
+### Clean-up
+- Deleted 12 unused detector checkpoints and 6 empty entries from the Hugging Face cache (5.36 GB); kept the models the
+  product uses, the music project's CLAP model and the sample datasets.
+- Removed unused code (commit 4aaf552): the abandoned Kaggle attempt, the superseded Colab voice pipeline (jobs, bootstrap,
+  eval_voice, prep_data, train_voice, voice_probe), the rejected robust face-probe experiment, and the old/provisional heads
+  `face_probe_v1.json`, `voice_probe_v1.json`, `face_probe_v2_provisional_unverified.json` (all in git history).
+
+### Document checks for any ID card (`idv/workers/idcard.py`, commit f8b2226)
+- Aadhaar Secure QR: decode (big decimal -> gzip -> 0xFF fields, JPEG2000 photo, 256-byte signature), verify the RSA-2048
+  SHA-256 signature offline against UIDAI's 7 published certificates (`idv/certs/uidai`, uidai.gov.in "Data and Downloads");
+  then the signed photo vs the selfie (ArcFace) and the claimed name vs the signed name. Tested with a payload built in
+  UIDAI's format and signed with a throwaway key (a one-byte change fails). Not yet tested on a real card: the user's
+  whole-card photo of a masked Aadhaar is too low-resolution for the dense QR (about 3 px per module); a close-up of the QR
+  or the e-Aadhaar screenshot is needed. The case shows that instruction when an Aadhaar's QR cannot be read.
+- Every card, OCR (EasyOCR, CPU, ~4-9 s): document type; Aadhaar Verhoeff check digit; PAN pattern + surname letter;
+  driving-licence state/RTO/year pattern and validity date; voter-ID EPIC pattern; claimed name on the card; passport MRZ
+  read from the photo. OCR confidence below 0.5 makes a field check "unsure" (never counts against the applicant).
+- Rules: UIDAI signature failure -> R1 (renamed "Document integrity"), QR photo mismatch -> R4, number/name contradictions
+  -> R6, expired -> R7. Stored checks hold verdicts and masked numbers only.
+- On the user's cards: licence detected with a valid number and validity; masked Aadhaar detected; college and other IDs
+  have no national format (face match and name checks only).
+- Not covered: proving a card without a QR genuine. That needs the issuer (DigiLocker, Parivahan, electoral roll APIs).
+
+### Operations notes
+- Colab MCP is registered per project folder; it was added for `C:\Users\bhara\recognize` (local scope). Colab sessions are
+  recycled after idling: download results immediately (`google.colab.files.download`).
+- New packages: easyocr (installed with --no-deps), zxing-cpp, cryptography.
+- HLD document: still not delivered (see the 2026-10-25 entry).
