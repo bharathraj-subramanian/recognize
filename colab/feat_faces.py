@@ -29,20 +29,20 @@ EXT = (".jpg", ".jpeg", ".png", ".webp")
 
 
 # ------------------------------------------------------------------------------------------ sources: name -> (label, loader)
-def stream(repo, split="train", keep=None, n=N, seed=0):
+def stream(repo, split="train", keep=None, n=N, seed=0, key="image"):
     from datasets import load_dataset
     ds = load_dataset(repo, split=split, streaming=True).shuffle(seed=seed, buffer_size=6000)
     got = 0
     for ex in ds:
         if keep is not None and not keep(ex):
             continue
-        yield ex["image"]
+        yield ex[key]
         got += 1
         if got >= n:
             return
 
 
-def stream_spread(repo, split="train", n=N, k=10, seed=0):
+def stream_spread(repo, split="train", n=N, k=10, seed=0, key="image"):
     """n images spread over k shards: a big global shuffle buffer would first download thousands of large images."""
     from datasets import load_dataset
     ds = load_dataset(repo, split=split, streaming=True)
@@ -53,7 +53,7 @@ def stream_spread(repo, split="train", n=N, k=10, seed=0):
         for j, ex in enumerate(ds.shard(num_shards=nsh, index=i * nsh // k).shuffle(seed=seed, buffer_size=40)):
             if j >= per or got >= n:
                 break
-            yield ex["image"]
+            yield ex[key]
             got += 1
 
 
@@ -92,6 +92,12 @@ SOURCES = {
     "faceswap": (1, lambda: from_zip("OpenRL/DeepFakeFace", "insight.zip")),
     "inpainting": (1, lambda: from_zip("OpenRL/DeepFakeFace", "inpainting.zip")),
     "dalle2": (1, lambda: from_files("SDbiaseval/dalle2-faces")),
+    # ChatGPT image models. Most pictures have no face; MTCNN's found-mask drops those, so draw more.
+    # gpt4o_edit / gpt4o_edit_src are each edit's output and its real input photo: same content, only the generation differs.
+    "gpt4o_edit": (1, lambda: stream_spread("yufan/GPT4O_Image_I2I", n=3000, key="output_image")),
+    "gpt4o_edit_src": (0, lambda: stream_spread("yufan/GPT4O_Image_I2I", n=3000, key="input_image")),
+    "gpt4o_t2i": (1, lambda: stream_spread("yufan/GPT4O_Image_T2I", n=3000)),
+    "gptimage2": (1, lambda: from_files("Scam-AI/gpt-image-2", n=3000)),   # gated: needs HF_TOKEN with the terms accepted
 }
 
 

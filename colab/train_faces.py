@@ -3,7 +3,8 @@
 Head: standardise -> L2 logistic regression (GPU LBFGS) on the CLS tokens of the chosen CLIP layers. Training uses clean AND degraded
 copies of every image; every source gets equal total weight, and real/fake classes are balanced, so a big source cannot dominate.
 Protocol (nothing is tuned on a test set):
-  * SEALED pair: fake 'dalle2' + real 'imdb' are never used for training or for choosing settings while measuring. Headline number.
+  * SEALED pair: a ChatGPT source (GPT-image-2 if extracted, else GPT-4o text-to-image) + real 'imdb' are never used for
+    training or for choosing settings while measuring. Headline number: does it catch ChatGPT faces it never saw?
   * DEV folds: each fold holds out one whole fake source and one whole real source; the other dev sources train. The setting
     (layers, C) with the best mean dev AUC is chosen from a small fixed grid.
   * Report AUC and accuracy at the fixed 0.5 cut-off on clean and degraded copies. The shipped head is then fitted on everything.
@@ -21,9 +22,11 @@ OUT = Path("/content/out")
 OUT.mkdir(parents=True, exist_ok=True)
 LAYERS = (8, 12, 16, 20, 24)
 DIM = 1024
-REAL = ["celebahq", "ffhq", "wiki", "imdb"]
-FAKE = ["stylegan1", "stylegan2", "stylegan2zoo", "sd_text2img", "faceswap", "inpainting", "dalle2"]
-SEALED_FAKE, SEALED_REAL = "dalle2", "imdb"
+REAL = ["celebahq", "ffhq", "wiki", "imdb", "gpt4o_edit_src"]
+FAKE = ["stylegan1", "stylegan2", "stylegan2zoo", "sd_text2img", "faceswap", "inpainting", "dalle2", "gpt4o_edit", "gpt4o_t2i", "gptimage2"]
+# Sealed = ChatGPT's newest model when its (gated) set was extracted: trained on GPT-4o, tested on GPT-image-2 it never saw.
+SEALED_FAKE = "gptimage2" if (FEATS / "gptimage2.npz").exists() else "gpt4o_t2i"
+SEALED_REAL = "imdb"
 DEV_FAKE = [f for f in FAKE if f != SEALED_FAKE]
 DEV_REAL = [r for r in REAL if r != SEALED_REAL]
 GRID = [((24,), 0.01), ((16,), 0.01), ((12,), 0.01), ((8,), 0.01), ((16, 20), 0.01), ((12, 16, 20), 0.01), ((8, 12, 16, 20, 24), 0.01),

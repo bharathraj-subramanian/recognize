@@ -359,3 +359,16 @@ regression, trained on clean / noisy / codec copies, speaker-disjoint test (ASVs
   is worse than no check. Metrics in `eval/reports/tamper_metrics.txt`. A document-specific forgery model needs document training data.
 - Automation: `python -m scripts.pipeline all|check|smoke|demo|app|bundle` (tests/test_pipeline_script.py). 88 tests pass.
 - HLD document: requested by the user; the attempt to write `docs/HLD.md` was stopped by a safety classifier and may not be retried. Not delivered.
+- 2026-10-26 ChatGPT-image experiment (NOT shipped). Added GPT-4o sources from yufan/GPT4O_Image_I2I (edits) and
+  yufan/GPT4O_Image_T2I to colab/feat_faces.py (3000 drawn each, ~840 with faces). The edits' *input* pictures were first used
+  as "real" but are not genuine photos (88% flagged when held out; they taught "GPT-4o edit = real", fold AUC 0.03), so they
+  were dropped. Sealed GPT-4o text-to-image vs IMDB: AUC 0.974, acc 91.6%, catches 95%, real flagged 12%. BUT on the user's two
+  ChatGPT images (1024x1536 = the newer GPT-image model; one re-saved by a phone) it scored 0.34 / 0.42 (missed, like the
+  current head's 0.37 / 0.43), and on the local labelled fakes it caught 31% vs 80% at the 0.5 cut-off. Kept the current head.
+  Next step if wanted: the gated Scam-AI/gpt-image-2 set (10,217 GPT-image-2 images; needs an HF token in Colab secrets).
+- 2026-10-26 GPT-image-2 follow-up (NOT shipped). Added Scam-AI/gpt-image-2 (gated, HF token in Colab secrets; 3000 drawn,
+  1465 with faces) as the sealed source: trained on GPT-4o only, GPT-image-2 vs IMDB scored AUC 0.900, acc 81.7%, caught 76%,
+  real flagged 13%. The shipped-style head (all sources incl. GPT-image-2) still missed the user's two ChatGPT images
+  (0.33 / 0.45; the user's real photos and IDs scored 0.23-0.46, so they overlap) and caught 27% of local labelled fakes vs
+  80% for the current head. Conclusion: a CLIP face-crop probe cannot separate ChatGPT *edits of real photos* that were
+  cropped/re-saved. The defence for this attack in the product is the live challenge (random head turn + spoken digits).
