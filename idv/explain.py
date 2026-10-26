@@ -92,6 +92,10 @@ def insufficient_hint(checks: list[Check]) -> str:
     have = sorted(usable_modalities(checks))
     sources = {c.detail.get("source") for c in checks if c.detail.get("source")}
     ask = []
+    weak_face = next((c for c in checks if c.check_id == "FACE.IMG.GENERATED" and c.quality < LOW_QUALITY), None)
+    if weak_face is not None:
+        ask.append(f"a new selfie: the face in this one is too small or unclear (quality {weak_face.quality:.2f}); "
+                   "hold the camera at arm's length, face filling the frame, in good light")
     if "selfie" not in sources:
         ask.append("a selfie (it is compared with the face on the ID card)")
     if "document" not in sources:

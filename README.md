@@ -42,6 +42,11 @@ XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Mea
   clean and codec-compressed attacks). On sealed ASVspoof5: **77.2% mean accuracy over 8 audio conditions, AUC 0.92** (the original
   model: 69.6%). A head trained on only 2 datasets does as well there (80.1%), so the extra data buys coverage of those attack types,
   not better generalisation (`eval/reports/voice_multi_metrics.txt`).
+- **Selfie vs ID-card face match:** ArcFace R50 (InsightFace buffalo_l, run with onnxruntime; place `w600k_r50.onnx` in
+  `models/` or it is fetched from the HF mirror). Threshold 0.25, set above the 1-in-10,000 score of 12,403 different-person
+  pairs (0.22). On 20 labelled real selfie/ID combinations of three people it got 20/20 right; the previous FaceNet model
+  accepted two different-person pairs (0.42 and 0.46) and rejected one genuine pair. Without the ArcFace file it falls back
+  to FaceNet with its own threshold.
 - **AI-generated faces:** a probe on five intermediate CLIP layers, trained on 9 public real and generated face sources (clean and
   degraded copies). Sealed test on a generator and real set it never saw (DALL-E 2 vs IMDB): **AUC 0.965, 90.8% accuracy, 8% of real
   faces flagged**; 89.9% on degraded copies. Local labelled samples: 0% of real faces flagged (the previous probe flagged 54%).
@@ -52,7 +57,8 @@ XLS-R spoof classifier, faster-whisper digit check, WavLM speaker embedding. Mea
 
 ## Honest limitations
 - The face and voice detectors are real but **weak and measured only on small public samples**; the face probe misses some
-  unseen generator families (see above). A photo-edit detector was
+  unseen generator families (see above), including ChatGPT-made images of real people (two tested, scored 0.37 and 0.43:
+  not flagged; they were stopped only by a low-quality selfie or a face mismatch). A photo-edit detector was
   trained (`colab/tamper.py`) but is not shipped: on identity documents it is at chance (AUC 0.48) and flags 92% of genuine ones
   (`eval/reports/tamper_metrics.txt`). Real human speech has been tested on one phone recording from one speaker.
 - The demo cases still seed simulated detector outputs (`eval/seed_demo.py`). The metadata, MRZ, challenge, face-match and duplicate checks are real code.

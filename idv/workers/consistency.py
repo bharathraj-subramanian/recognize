@@ -7,8 +7,10 @@ import numpy as np
 from ..schema import Check
 from ..session import normalize_spoken_digits
 
-FACE_MATCH_THRESHOLD = 0.35  # ArcFace cosine; re-pick at 0.1% false-match on your own genuine pairs
-DUPLICATE_THRESHOLD = 0.6        # face (VGGFace2 InceptionResnetV1 cosine): placeholder, not calibrated on real pairs
+# (match, duplicate) cosine thresholds per embedding space (face.embed_kind()).
+# ArcFace R50: 12,403 different-person pairs of public faces exceed 0.191 at 0.1% and 0.221 at 0.01%; real same-person
+# selfie-vs-ID pairs measured 0.30-0.59. VGGFace2 FaceNet (fallback): different people reached 0.46, so it is unreliable.
+FACE_THRESHOLDS = {"face_arcface": (0.25, 0.40), "face": (0.35, 0.60)}
 VOICE_DUPLICATE_THRESHOLD = 0.86  # WavLM x-vector cosine; 0.86 is the model card's same-speaker threshold
 
 
@@ -29,15 +31,17 @@ def check_head_turn(expected_direction: str, observed_yaw_sign: int) -> Check:
                  llr_contribution=-0.7 if ok else 3.0, quality=1.0, model_version="pose@1")
 
 
-def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, age_gap_years: float = 0.0) -> Check:
+def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, age_gap_years: float = 0.0,
+                     kind: str = "face_arcface") -> Check:
     a, b = np.asarray(doc_emb, float), np.asarray(selfie_emb, float)
     cos = float(a @ b / ((np.linalg.norm(a) * np.linalg.norm(b)) or 1.0))
-    thr = FACE_MATCH_THRESHOLD - (0.05 if age_gap_years >= 10 else 0.0)  # widen for old doc photos
+    thr = FACE_THRESHOLDS[kind][0] - (0.05 if age_gap_years >= 10 else 0.0)  # widen for old doc photos
     ok = cos >= thr
     llr = float(np.clip((thr - cos) * 12.0, -3.0, 4.0))
     return Check(check_id="XMODAL.FACE_MATCH", modality="face+document", kind="consistency", passed=ok,
                  expected=f">={thr:.2f}", observed=f"{cos:.2f}", llr_contribution=llr, quality=quality,
-                 model_version="arcface@1", detail={"cosine": cos, "threshold": thr})
+                 model_version="arcface-r50" if kind == "face_arcface" else "facenet-vggface2",
+                 detail={"cosine": cos, "threshold": thr})
 
 
 def check_duplicate(hits: list[tuple[str, float, str]]) -> Check:

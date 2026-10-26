@@ -74,3 +74,26 @@ def test_temp_files_are_deleted_even_on_failure():
     with pytest.raises(UploadError):
         run_uploaded_case(selfie=Upload("a.png", png_bytes()), audio=Upload("b.wav", b"junk"))
     assert set(Path(tempfile.gettempdir()).glob("idv_upload_*")) == before
+
+
+def test_phone_aac_recording_is_accepted_and_decoded(tmp_path):
+    import shutil
+    import subprocess
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg not installed")
+    src = tmp_path / "rec.aac"   # what phone voice recorders save (ADTS AAC)
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=3", "-c:a", "aac", str(src)], check=True)
+    path = save_upload(tmp_path, "audio", Upload("hvoice.aac", src.read_bytes()))
+    from idv.workers.voice import load_audio
+    x = load_audio(path)
+    assert x is not None and 2.5 < len(x) / 16000 < 3.5
+
+
+def test_too_little_speech_is_reported_not_silently_dropped(tmp_path):
+    import numpy as np
+    import soundfile as sf
+    from idv.pipeline import run_case
+    p = tmp_path / "quiet.wav"
+    sf.write(p, np.zeros(16000 * 5, dtype=np.float32), 16000)   # 5 s of silence
+    case = run_case(audio_path=str(p))
+    assert "s of speech found" in case.worker_errors.get("voice", "")

@@ -21,7 +21,7 @@ LIMITS = {  # kind -> (allowed extensions, max bytes, max seconds or None for im
     "selfie": ({".jpg", ".jpeg", ".png"}, 15 * MB, None),
     "document": ({".jpg", ".jpeg", ".png"}, 15 * MB, None),
     "video": ({".mp4", ".webm", ".mov"}, 100 * MB, 30.0),
-    "audio": ({".wav", ".flac", ".mp3", ".m4a", ".ogg", ".webm"}, 30 * MB, 60.0),
+    "audio": ({".wav", ".flac", ".mp3", ".m4a", ".ogg", ".webm", ".aac", ".opus", ".amr"}, 30 * MB, 60.0),  # last 3: phone recorders
 }
 # Uploads are not live capture, so the 30 s nonce window cannot apply to the upload step (recording + uploading takes
 # longer). This window covers issue -> score. Controlled capture earns more trust than uploads (PDF 6.1); this earns less.

@@ -13,7 +13,7 @@ from . import models, store
 from .explain import build_explanation
 from .fusion import fuse
 from .schema import Case, Check
-from .workers.consistency import DUPLICATE_THRESHOLD as FACE_DUP_THRESHOLD, VOICE_DUPLICATE_THRESHOLD as VOICE_DUP_THRESHOLD
+from .workers.consistency import FACE_THRESHOLDS, VOICE_DUPLICATE_THRESHOLD as VOICE_DUP_THRESHOLD
 from .workers.consistency import check_digits, check_duplicate, check_face_match, check_head_turn
 from .workers.document import analyze_document
 from .workers import face, voice
@@ -80,7 +80,12 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
     if audio_src:
         x = guarded("audio_load", lambda: voice.load_audio(audio_src))
         if x is not None:
-            checks += guarded("voice", lambda: voice.analyze_voice(audio_src, x=x)) or []
+            vchk = guarded("voice", lambda: voice.analyze_voice(audio_src, x=x)) or []
+            if not vchk and "voice" not in errors:   # skipped on purpose: say why instead of silently dropping it
+                speech = sum(e - s for s, e in voice.speech_segments(x))
+                errors["voice"] = (f"only {speech:.1f} s of speech found in {len(x) / voice.SR:.0f} s of audio (at least "
+                                   f"{voice.MIN_SPEECH_S:.0f} s needed); record closer to the microphone, louder or longer")
+            checks += vchk
             if challenge_digits is not None and transcript is None:
                 asr = guarded("asr", lambda: voice.transcribe(audio_src, x=x))
                 if asr:
@@ -110,7 +115,10 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
         checks.append(check_digits(challenge_digits, transcript))
 
     if doc_embedding is not None and selfie_embedding is not None:
-        checks.append(check_face_match(doc_embedding, selfie_embedding))
+        # A match is only as trustworthy as the selfie: a small or blurry face (e.g. a downloaded or generated picture) must
+        # not count as strong evidence just because it resembles the ID photo.
+        selfie_q = next((c.quality for c in checks if c.check_id == "FACE.IMG.GENERATED"), 1.0)
+        checks.append(check_face_match(doc_embedding, selfie_embedding, quality=selfie_q, kind=face.embed_kind()))
 
     # Without a claimed name or document number there is no identity to compare: a repeat upload of the same person would
     # look like "same face, different identity" (R5). So no duplicate check and nothing remembered for such a case.
@@ -118,7 +126,8 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
     if con is not None and identity and (selfie_embedding is not None or voice_embedding is not None):
         hits = []
         if selfie_embedding is not None:
-            hits += store.find_duplicates(con, "face", selfie_embedding, identity, FACE_DUP_THRESHOLD, exclude_case=case_id)
+            kind = face.embed_kind()
+            hits += store.find_duplicates(con, kind, selfie_embedding, identity, FACE_THRESHOLDS[kind][1], exclude_case=case_id)
         if voice_embedding is not None:
             hits += store.find_duplicates(con, "voice", voice_embedding, identity, VOICE_DUP_THRESHOLD, exclude_case=case_id)
         checks.append(check_duplicate(sorted(hits, key=lambda h: -h[1])))
@@ -130,7 +139,7 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
     if con is not None:
         store.save_case(con, case)
         if identity and selfie_embedding is not None:
-            store.add_embedding(con, case_id, "face", identity, selfie_embedding)
+            store.add_embedding(con, case_id, face.embed_kind(), identity, selfie_embedding)
         if identity and voice_embedding is not None:
             store.add_embedding(con, case_id, "voice", identity, voice_embedding)
     return case

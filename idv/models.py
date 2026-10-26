@@ -18,6 +18,7 @@ DEFAULTS = {
     "voice_cls": "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification",  # XLS-R-53 300M, Apache-2.0; best OOD of 4 tried
     "speaker": "microsoft/wavlm-base-plus-sv",                     # WavLM x-vector, MIT
     "asr": "base",                                                 # faster-whisper size
+    "arcface": "public-data/insightface:models/buffalo_l/w600k_r50.onnx",  # InsightFace ArcFace R50 (non-commercial)
 }
 REAL_NAMES = {"real", "bonafide", "genuine", "human", "humanvoice", "authentic"}
 
@@ -166,6 +167,21 @@ def face_stack():
         return (MTCNN(image_size=160, margin=20, keep_all=False, post_process=True, device=d, select_largest=True),
                 InceptionResnetV1(pretrained="vggface2").eval().to(d))
     return _load("face_stack", go)
+
+
+def arcface():
+    """ArcFace R50 (InsightFace buffalo_l) as an ONNX session on the CPU: ~0.2 s per face, no GPU memory needed."""
+    def go():
+        import onnxruntime as ort
+        local = ROOT / "models" / "w600k_r50.onnx"     # placed by a resumable download (slow links); else the HF cache
+        if local.exists():
+            path = str(local)
+        else:
+            from huggingface_hub import hf_hub_download
+            repo, fname = model_id("arcface").split(":", 1)
+            path = hf_hub_download(repo, fname)
+        return ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    return _load("arcface", go)
 
 
 def whisper():

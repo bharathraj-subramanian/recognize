@@ -148,12 +148,42 @@ def detect(path_or_img) -> FaceObs | None:
     return FaceObs(crop, tuple(box), lm, prob, n, img.size, img, round(rot % 360, 1))
 
 
+# ArcFace's canonical 112x112 positions of the 5 landmarks (InsightFace arcface_dst)
+ARCFACE_TEMPLATE = np.array([[38.2946, 51.6963], [73.5318, 51.5014], [56.0252, 71.7366], [41.5493, 92.3655], [70.7299, 92.2041]],
+                            dtype=np.float32)
+
+
+def embed_kind() -> str:
+    """Embedding space in use. ArcFace and VGGFace2 vectors are both 512-d but not comparable, so stored duplicates
+    are kept per space."""
+    return "face_arcface" if models.arcface() is not None else "face"
+
+
+def _arcface(obs: FaceObs) -> np.ndarray | None:
+    import cv2
+    sess = models.arcface()
+    if sess is None or obs.image is None:
+        return None
+    M, _ = cv2.estimateAffinePartial2D(np.asarray(obs.landmarks, np.float32), ARCFACE_TEMPLATE, method=cv2.LMEDS)
+    if M is None:
+        return None
+    aligned = cv2.warpAffine(np.asarray(obs.image.convert("RGB")), M, (112, 112), borderValue=0)
+    x = ((aligned.astype(np.float32) - 127.5) / 127.5).transpose(2, 0, 1)[None]
+    e = sess.run(None, {sess.get_inputs()[0].name: x})[0][0]
+    return e / (np.linalg.norm(e) or 1.0)
+
+
 def embed(path_or_img) -> np.ndarray | None:
-    """512-d L2-normalised VGGFace2 embedding of the largest face, or None."""
+    """512-d L2-normalised embedding of the largest face: ArcFace when available (much better on webcam vs ID-card
+    photos), else VGGFace2 FaceNet. None without a face."""
     import torch
     stack = models.face_stack()
     obs = detect(path_or_img) if stack else None
-    if stack is None or obs is None or obs.crop_160 is None:
+    if stack is None or obs is None:
+        return None
+    if models.arcface() is not None:
+        return _arcface(obs)
+    if obs.crop_160 is None:
         return None
     _, resnet = stack
     with torch.no_grad():
