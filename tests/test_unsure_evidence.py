@@ -109,9 +109,11 @@ def test_a_correct_answer_with_extra_words_or_another_script_passes():
     assert check_digits("481902", "one two three four five six", 0.9).passed is False
 
 
-def test_mrz_read_from_a_photo_never_accuses_but_a_typed_one_does():
+def test_mrz_read_from_a_photo_goes_to_review_but_a_typed_one_rejects():
     c = analyze_document(TAMPERED, ocr_conf=0.95, from_ocr=True)[0]
-    assert c[0].passed is None and "type the MRZ" in c[0].observed and _rules(c) == []
+    assert c[0].passed is False and "type the MRZ" in c[0].observed
+    assert "R9" in _rules(c) and "R1" not in _rules(c)                         # review (40): may be one misread character
+    assert analyze_document(TAMPERED, ocr_conf=0.3, from_ocr=True)[0][0].passed is None   # unsure read: no rule
     assert "R1" in _rules(analyze_document(TAMPERED)[0])
 
 

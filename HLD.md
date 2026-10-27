@@ -23,7 +23,7 @@ not the full service stack (no capture client, API, Postgres or queue).
    - *Artifact detectors*: "is this file synthetic?" (`p_synthetic` + input `quality`), for example a generated face or a cloned voice.
    - *Consistency checks*: "do the pieces agree?" (`passed / expected / observed`), for example MRZ check digits, a UIDAI signature, selfie vs ID
      portrait, spoken digits vs the issued challenge, or duplicate identity.
-   - *Rules* R1–R8 that set a minimum risk (a floor).
+   - *Rules* R1–R9 that set a minimum risk (a floor).
 3. **Fusion in log-likelihood-ratio (LLR) space**: each check contributes a signed LLR (positive = riskier), weighted by
    input quality and clipped to ±4. A trained logistic fuser plus isotonic calibration turns these into risk. A missing modality contributes 0.
 4. **Rules run before fusion and can only raise risk.**
@@ -33,7 +33,8 @@ not the full service stack (no capture client, API, Postgres or queue).
    triggering a hard rule. It covers OCR confidence < 0.5 (ID numbers, names, validity, and the MRZ read from a passport photo),
    an MRZ that cannot be parsed, an unreadable Aadhaar QR, a spoken-digit answer where nothing was heard or ASR confidence is < 0.5,
    a head turn with a face in fewer than 3 frames, a face mismatch on a face of quality < 0.5 (selfie or the Aadhaar QR photo), and
-   any ID number or MRZ read from a photo that breaks its check digit or format (a typed MRZ keeps full force). A clearly heard
+   a name line read with confidence < 0.5. An ID number or MRZ read from a photo that breaks its check digit or format fires R9
+   (review, 40) instead of a reject; a typed MRZ that fails is R1. A clearly heard
    wrong answer, a face seen not turning, or a good face that does not match still fails.
 6. **Bands**: < 30 `approve`, 30–69 `review`, ≥ 70 `reject_recommended`. Nothing is rejected automatically. A person decides.
 
@@ -44,7 +45,7 @@ not the full service stack (no capture client, API, Postgres or queue).
 | Cloned / TTS voice | `VOICE.SPOOF.CLS` (with time spans), R8 |
 | Replay of a genuine recording | `XMODAL.CHALLENGE.DIGITS`, `XMODAL.CHALLENGE.HEAD` (fresh random challenge), R3 |
 | Someone else's card / swapped portrait | `XMODAL.FACE_MATCH`, `DOC.QR.PHOTO_MATCH`, R4 |
-| Edited or forged document data | `DOC.QR.SIGNATURE` (cryptographic proof for Aadhaar), `DOC.MRZ.INTEGRITY` (typed), `DOC.ID.NUMBER` (shown, no rule), R1 |
+| Edited or forged document data | `DOC.QR.SIGNATURE` (cryptographic proof for Aadhaar), `DOC.MRZ.INTEGRITY` (typed: R1; from a photo: R9), `DOC.ID.NUMBER` (R9) |
 | Expired document | `DOC.MRZ.EXPIRY`, `DOC.VALIDITY`, R7 |
 | Synthetic identity (one face, many names) | `XMODAL.DUPLICATE` over stored face / voice embeddings, R5 (policy) |
 
@@ -102,10 +103,10 @@ flowchart LR
 | Workers | `idv/workers/face.py` | Rotation-robust detection (EXIF, 45° search, CLIP orientation head, eye-line levelling), ArcFace R50 / FaceNet embeddings, CLIP multi-layer generated-face probe, video frame sampling and head-turn yaw | `models` |
 | | `idv/workers/voice.py` | Audio load (soundfile → ffmpeg), Silero VAD, 4 s windowed XLS-R classifier + linear probe, spans, Whisper transcript, WavLM x-vector | `models`, `quality` |
 | | `idv/workers/idcard.py` | Aadhaar Secure QR decode + UIDAI RSA signature check (offline certificates), QR photo vs selfie, EasyOCR → document type → number rules (Verhoeff, PAN, DL, EPIC), name vs claim, licence validity, passport MRZ read from the photo | `models.ocr`, `face`, `document` |
-| | `idv/workers/document.py` + `idv/mrz.py` | ICAO 9303 TD1 / TD3 parse, 7-3-1 check digits, expiry (an MRZ read from a photo never accuses) | — |
+| | `idv/workers/document.py` + `idv/mrz.py` | ICAO 9303 TD1 / TD3 parse, 7-3-1 check digits, expiry (an MRZ read from a photo fires R9, review, not R1) | — |
 | | `idv/workers/metadata.py` | Declared AI provenance (IPTC/XMP DigitalSourceType, C2PA heuristic, PNG generator parameters, EXIF Software) and EXIF coherence | Pillow |
 | | `idv/workers/consistency.py` | Pure functions over precomputed observations: digits, head turn, face match, duplicates; per-embedding-space thresholds | `session` |
-| Decision | `idv/rules.py` | `CHECK_TO_RULE` map, rule floors R1–R8, `strong_detector_hits` | `schema` |
+| Decision | `idv/rules.py` | `CHECK_TO_RULE` map, rule floors R1–R9, `rule_for` (a check may name its own rule), `strong_detector_hits` | `schema` |
 | | `idv/fusion.py` | `Fuser` (sign-split features, fixed prior intercept, non-negative weights, isotonic knots), abstention, bands | `rules`, `eval/fuser.json` |
 | | `idv/explain.py` | Templates per check ID, ranked by \|LLR\|, low-quality and rule suffixes, citation validator, abstention hint | `rules`, `fusion` |
 | Models | `idv/models.py` | Lazy cached loaders that return `None` on failure (reason in `errors`); device / fp16 / VRAM-tier batch sizes; memory-error classification; CPU fallback; Platt lookup | torch, transformers, onnxruntime, easyocr, faster-whisper |
@@ -194,7 +195,7 @@ still a duplicate (R5). Rows stored before this format (a bare number or name) a
 | face + document | `XMODAL.FACE_MATCH` / `DOC.QR.PHOTO_MATCH` | consistency | R4 (85) | face match only |
 | session | `XMODAL.DUPLICATE` | consistency | R5 (70, policy) | yes |
 | document | `DOC.QR.FIELDS`, `DOC.FIELD.NAME_VS_CLAIM` | consistency | R6 (70) | no |
-| document | `DOC.ID.NUMBER` (OCR'd number rules; a failure is shown for the reviewer, never a rule) | consistency | — | no |
+| document | `DOC.ID.NUMBER`, and `DOC.MRZ.INTEGRITY` read from a photo | consistency | R9 (40, review) | MRZ only |
 | document | `DOC.MRZ.EXPIRY`, `DOC.VALIDITY` | consistency | R7 (60) | no |
 | metadata | `META.EXIF.COHERENCE` | consistency | — | no |
 
@@ -410,3 +411,10 @@ A second full read, including the fixes of §6.1, found 14 issues; all are fixed
 | 12 | The face search took 9.7 s on an upside-down 12 MP photo, in validation and again in scoring | photos are shrunk to 1600 px first (`face.MAX_SIDE`) |
 | 13 | Unreachable options: `printed_fields` / `DOC.FIELD.MRZ_VS_VISUAL`, `image_path`, `age_gap_years` | deleted |
 | 14 | The photo was decoded again after the face was found | `classify_generated` and `analyze_face_image` reuse `obs.image` |
+
+### 6.3 Follow-up, 2026-10-27 (tested on the user's sample files)
+- A genuine driving licence fired R6: OCR read "VIJAY P G" as "VUAY P G" with 0.47 confidence, but the name was judged with the
+  card's median (0.76). The name is now judged with the confidence of the line that resembles the claimed name (similarity
+  >= 0.6, `idcard.NAME_LINE_MIN`); an unrelated smudged line cannot excuse a clearly printed different name.
+- §6.2 #9 made a failed check digit on a number read from a photo "could not tell", so a crude fake was only flagged. It now fires
+  the new rule **R9** (risk floor 40 = review): a person checks it; a genuine card with one misread character is not rejected.

@@ -72,14 +72,14 @@ def test_aadhaar_number_rule_and_masking():
     ok = idcard.number_check("aadhaar", f"GOVERNMENT OF INDIA\n{num[:4]} {num[4:8]} {num[8:]}", 0.9)
     assert ok.passed is True and num not in ok.observed and num[-4:] in ok.observed
     bad = idcard.number_check("aadhaar", f"{num[:4]} {num[4:8]} {num[8:11]}{(int(num[11]) + 1) % 10}", 0.9)
-    assert bad.passed is None and evaluate_rules([bad])[0] == [] and "by eye" in bad.observed   # likely a misread digit
+    assert bad.passed is False and evaluate_rules([bad]) == (["R9"], 40) and "by eye" in bad.observed   # review, not reject
     unsure = idcard.number_check("aadhaar", f"{num[:4]} {num[4:8]} {num[8:11]}{(int(num[11]) + 1) % 10}", 0.2)
     assert unsure.passed is None and evaluate_rules([unsure])[0] == []   # never accuse on unreadable text
 
 
 def test_pan_pattern_and_surname_letter():
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPE1234F", 0.9, "Anna Eriksson").passed is True
-    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPK1234F", 0.9, "Anna Eriksson").passed is None   # not accused
+    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPK1234F", 0.9, "Anna Eriksson").passed is False
     assert idcard.number_check("pan", "ABCPS1234X", 0.9, "S Bharathraj").passed is True     # surname may be any word
     assert idcard.number_check("pan", "ABCPS1234X", 0.9, "Bharathraj S").passed is True
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT no number", 0.9) is None   # a misread is not a forgery
@@ -128,7 +128,7 @@ def test_doc_type_detection():
 def test_driving_licence_and_validity():
     dl = idcard.number_check("driving_licence", "DRIVING LICENCE TN09 2019 0001234", 0.9)
     assert dl.passed is True
-    assert idcard.number_check("driving_licence", "DRIVING LICENCE ZZ09 2019 0001234", 0.9).passed is None   # misread?
+    assert idcard.number_check("driving_licence", "DRIVING LICENCE ZZ09 2019 0001234", 0.9).passed is False
     v = idcard.validity_check("Valid Till 12-05-2021", 0.9, today=date(2026, 10, 26))
     assert v.passed is False and evaluate_rules([v])[0] == ["R7"]
     assert idcard.validity_check("Valid Till 12-05-2031", 0.9, today=date(2026, 10, 26)).passed is True
@@ -148,6 +148,28 @@ def test_claimed_name_on_card():
 def test_name_on_its_own_ocr_line_is_found():
     card = "GOVERNMENT OF INDIA\nANNA ERIKSSON\nDOB: 01/01/1990\nFEMALE"   # OCR puts each text box on its own line
     assert idcard.name_check(card, "Anna Eriksson", 0.9).passed is True
+
+
+def test_a_misread_name_line_on_a_clear_card_is_not_someone_elses_card(monkeypatch):
+    lines = [("Indian Union Driving Licence", 1.0), ("Name:", 0.98), ("VUAY P G", 0.47), ("DOB 02-08-2006", 0.9)]
+    monkeypatch.setattr(idcard, "read_qr", lambda p: None)
+    monkeypatch.setattr(idcard, "ocr_lines", lambda p: lines)   # card median 0.94, but the name line itself is unsure
+    checks = idcard.analyze_card("card.jpg", claimed={"name": "Vijay P G"})
+    name = next(c for c in checks if c.check_id == "DOC.FIELD.NAME_VS_CLAIM")
+    assert name.passed is None and evaluate_rules(checks)[0] == []
+    lines[2] = ("RAVI KUMAR", 0.95)                               # clearly read, different name: still a mismatch
+    name = next(c for c in idcard.analyze_card("card.jpg", claimed={"name": "Vijay P G"})
+                if c.check_id == "DOC.FIELD.NAME_VS_CLAIM")
+    assert name.passed is False
+
+
+def test_an_unrelated_smudged_line_does_not_excuse_a_clearly_different_name(monkeypatch):
+    lines = [("Indian Union Driving Licence", 1.0), ("Name:", 0.98), ("RAVI KUMAR", 0.95), ("VUAY", 0.3), ("DOB", 0.9)]
+    monkeypatch.setattr(idcard, "read_qr", lambda p: None)
+    monkeypatch.setattr(idcard, "ocr_lines", lambda p: lines)
+    checks = idcard.analyze_card("card.jpg", claimed={"name": "Vijay P G"})
+    assert next(c for c in checks if c.check_id == "DOC.FIELD.NAME_VS_CLAIM").passed is False
+    assert "R6" in evaluate_rules(checks)[0]
 
 
 def test_initials_on_the_card_match_the_full_claimed_name():

@@ -1,7 +1,7 @@
 # Multimodal Synthetic Identity Verification — 48-hour cut
 
 Layered evidence fusion: per-modality checks + cross-modal consistency checks (with a random challenge)
--> quality-weighted LLR fuser -> 0-100 risk, rules R1-R8, abstention, and a reviewer dashboard where every
+-> quality-weighted LLR fuser -> 0-100 risk, rules R1-R9, abstention, and a reviewer dashboard where every
 explanation sentence cites a check ID. See `PROGRESS.md` for status, decisions and next steps.
 
 ## Setup (Windows, Python 3.12)
@@ -45,7 +45,7 @@ Steps run in the order given and the first failure stops the run with a non-zero
   passport MRZ check digits (read from the photo or typed), ID-card portrait vs selfie.
 - **Metadata:** declared AI provenance (C2PA / generator tags), EXIF coherence.
 - **Cross-modal:** challenge digits and head turn, face match, duplicate identity (only when a name or ID number is claimed).
-Then rules R1-R8 set risk floors, the LLR fuser scores the rest, and fewer than two usable kinds of evidence abstains.
+Then rules R1-R9 set risk floors, the LLR fuser scores the rest, and fewer than two usable kinds of evidence abstains.
 Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.eval_detectors`.
 
 ## Robustness behaviour
@@ -90,8 +90,9 @@ Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.ev
     surname letter, driving-licence state/RTO/year pattern, voter-ID EPIC pattern), the claimed name printed on the card, and
     the validity date. Passport MRZ lines are read from the photo and their check digits verified. When OCR confidence is
     below 0.5 a field check is marked unsure and never counts against the applicant. A number or MRZ read from the photo that
-    breaks its check digit or format is also only "unsure" (one misread character does that; forgers make valid check digits
-    easily): the reviewer checks it by eye or types the MRZ, which keeps full force. On the user's 4 real cards: licence
+    breaks its check digit or format fires R9 (review, risk 40), not a reject: one misread character does that as surely as a
+    crude fake, so a person checks it by eye or types the MRZ (a typed MRZ that fails is R1). The name is judged with the
+    confidence of the line it was read from, when that line resembles the claimed name. On the user's 4 real cards: licence
     detected with a valid number and date; masked Aadhaar detected (QR not readable from that photo); college/other IDs
     have no national format, so only the face match and name checks apply.
   - Only Aadhaar can be *proven* genuine offline. For the other cards these are consistency checks: they catch expired

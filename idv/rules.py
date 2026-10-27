@@ -27,6 +27,9 @@ RULES = {
     # Not in the PDF's R1-R7: added so one confident artifact detector cannot be outvoted by passing consistency checks
     # (PDF risk 4: "review" is the safe landing for a single detector; auto-reject needs a hard rule or agreeing modalities).
     "R8": Rule("R8", "Strong single detector", 40),
+    # A number or MRZ read from the photo that breaks its check digit or format: a crude fake, or one misread character.
+    # Review (40) brings it to a person without auto-rejecting a genuine card (a typed MRZ that fails is R1).
+    "R9": Rule("R9", "Check digit / format failure on a number read from the photo", 40),
 }
 
 STRONG_P = 0.90   # detector confidence that the evidence is synthetic
@@ -51,14 +54,20 @@ CHECK_TO_RULE = {
     "DOC.QR.FIELDS": "R6",
     "DOC.FIELD.NAME_VS_CLAIM": "R6",
     "DOC.VALIDITY": "R7",
+    "DOC.ID.NUMBER": "R9",
 }
+
+
+def rule_for(c: Check) -> str | None:
+    """The rule a failed check fires: its own detail["rule"] when it set one (an MRZ read from a photo: R9 instead of R1)."""
+    return c.detail.get("rule") or CHECK_TO_RULE.get(c.check_id)
 
 
 def evaluate_rules(checks: list[Check]) -> tuple[list[str], int]:
     """Return (rules fired, risk floor)."""
     fired: list[str] = []
     for c in checks:
-        rid = CHECK_TO_RULE.get(c.check_id)
+        rid = rule_for(c)
         if rid and c.passed is False and rid not in fired:
             fired.append(rid)
     if strong_detector_hits(checks):

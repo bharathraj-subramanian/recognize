@@ -459,3 +459,7 @@ check digit is shown for checking by eye instead of firing R1/R6 (a typed MRZ st
 longer fires R4; photos are shrunk to 1600 px before face detection; "Load models now" really retries. Measured during the audit:
 "flux"/"sdxl" in 2% of random 4 MB buffers; two noise-only clips at x-vector cosine 0.995; 9.7 s vs 2.0 s face search (12 MP vs
 1600 px, upside down, RTX 2050).
+- 2026-10-27: checked the user's sample files (C:\Users\bhara\checkproject) through the upload path. Genuine Bharathraj cases
+  approved; impostor and AI cases rejected; one false reject found and fixed (licence name misread, see HLD §6.3). Added rule R9
+  (review 40) for check-digit/format failures on numbers read from a photo. The 11 test cases were deleted from data/idv.db
+  (backup data/idv.backup-20261027-1216.db). 147 tests pass.

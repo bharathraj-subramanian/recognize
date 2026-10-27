@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .fusion import MIN_QUALITY
-from .rules import CHECK_TO_RULE, RULES, strong_detector_hits
+from .rules import RULES, rule_for, strong_detector_hits
 from .schema import Check, ExplanationLine
 
 
@@ -86,7 +86,7 @@ def build_explanation(checks: list[Check], max_lines: int = 6) -> list[Explanati
         text = risky if c.llr_contribution > 0 else ok
         if c.kind == "artifact" and c.quality < LOW_QUALITY:   # detectors lose their cues on poor input (measured on face and voice)
             text += f" The input quality is low (q={c.quality:.2f}), so this is weak evidence."
-        rid = CHECK_TO_RULE.get(c.check_id)
+        rid = rule_for(c)
         if c.passed is False and rid:
             tag = " [policy]" if RULES[rid].policy else ""
             text += f" (rule {rid}{tag})"

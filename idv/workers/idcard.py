@@ -24,6 +24,7 @@ from ..schema import Check
 
 CERT_DIR = Path(__file__).resolve().parent.parent / "certs" / "uidai"
 MIN_OCR_CONF = 0.5     # below this an OCR'd field is too unsure to accuse anyone of forgery
+NAME_LINE_MIN = 0.6    # a line this similar to the claimed name is the name line (its own OCR confidence then decides)
 
 # ------------------------------------------------------------------ Verhoeff (Aadhaar's last digit)
 _D = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6], [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
@@ -193,16 +194,17 @@ def _doc(check_id, passed, llr, q, observed, expected=None, detail=None, version
 
 def _number(ok: bool, sure: bool, llr_ok: float, conf: float, observed: str, expected: str, kind: str) -> Check:
     """The number is read from a photo, and one misread character (8 for 3, NH for MH) breaks a check digit or format rule,
-    while a forger makes valid check digits easily. So a failure is 'could not tell', shown for the reviewer to check by
-    eye; only a sure pass counts as evidence."""
-    passed = True if ok and sure else None
+    while a crude fake breaks it too. So a sure failure fires R9 (review, 40), not a reject: a person checks the number by
+    eye. An unsure read (confidence < MIN_OCR_CONF) is 'could not tell'."""
+    passed = ok if sure else None
     if not ok:
         observed += " (read from the photo: check the number on the card by eye)"
-    return _doc("DOC.ID.NUMBER", passed, llr_ok if passed else 0.0, conf, observed, expected, {"doc_type": kind})
+    llr = (llr_ok if ok else 2.0) if sure else 0.0
+    return _doc("DOC.ID.NUMBER", passed, llr, conf, observed, expected, {"doc_type": kind})
 
 
 def number_check(kind: str, text: str, conf: float, claimed_name: str = "", today: date | None = None) -> Check | None:
-    """Rules of the ID number printed on the card. A pass needs OCR confidence >= MIN_OCR_CONF; a failure never accuses."""
+    """Rules of the ID number printed on the card. Judged only at OCR confidence >= MIN_OCR_CONF; a failure fires R9 (review)."""
     T = text.upper().replace("O", "0") if kind == "aadhaar" else text.upper()
     sure = conf >= MIN_OCR_CONF
     if kind == "aadhaar":
@@ -315,7 +317,14 @@ def analyze_card(path, selfie_embedding=None, claimed: dict | None = None, today
         # number line on an otherwise clear card must not count as a forgery.
         number = next((c for t, lc in lines if (c := number_check(kind, t, lc, claimed.get("name", ""), today))), None)
         expiry = validity_check(text, conf, today) if kind == "driving_licence" else None   # passports: MRZ expiry
-        for c in (number, expiry, name_check(text, claimed.get("name", ""), conf)):
+        # The name too is judged with the confidence of the line it was read from: "VIJAY" read as "VUAY" at 0.47 on a card
+        # with median 0.76 is a misread, not someone else's card.
+        # Only a line that resembles the claimed name gives its confidence ("VUAY P G" vs "Vijay P G": 0.67): an unrelated
+        # smudged line must not excuse a clearly printed different name.
+        name = claimed.get("name", "")
+        best = max(lines, key=lambda l: _name_score(name, l[0])) if name.strip() else None
+        name_conf = best[1] if best and _name_score(name, best[0]) >= NAME_LINE_MIN else conf
+        for c in (number, expiry, name_check(text, name, name_conf)):
             if c is not None:
                 checks.append(c)
     for c in checks:
