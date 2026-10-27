@@ -127,7 +127,7 @@ locally. NOT built: live dashboard -> Colab inference (needs a public tunnel; re
 ## Canonical check IDs (keep in sync with `rules.CHECK_TO_RULE` and `explain.TEMPLATES`)
 FACE.IMG.GENERATED, FACE.VIDEO.TEMPORAL, VOICE.SPOOF.CLS, DOC.TAMPER.MAP, DOC.MRZ.INTEGRITY, DOC.MRZ.EXPIRY,
 DOC.FIELD.MRZ_VS_VISUAL, META.PROVENANCE.AI, META.EXIF.COHERENCE, XMODAL.CHALLENGE.DIGITS, XMODAL.CHALLENGE.HEAD,
-XMODAL.FACE_MATCH, XMODAL.DUPLICATE, XMODAL.DOB_VS_AGE.
+XMODAL.FACE_MATCH, XMODAL.DUPLICATE, DOC.QR.SIGNATURE, DOC.QR.PHOTO_MATCH, DOC.QR.FIELDS, DOC.ID.NUMBER, DOC.FIELD.NAME_VS_CLAIM, DOC.VALIDITY.
 
 ## Measured detector performance (read before trusting any score)
 All numbers are from small public samples (80-160 items); they are indicative, not benchmarks (PDF 6.6 wants far more).
@@ -437,3 +437,25 @@ into Colab was deleted on request; the scripts live in `colab/` here.
   recycled after idling: download results immediately (`google.colab.files.download`).
 - New packages: easyocr (installed with --no-deps), zxing-cpp, cryptography.
 - HLD document: still not delivered (see the 2026-10-25 entry).
+
+## 2026-10-27: HLD delivered, code audit, all 12 findings fixed
+- `HLD.md` (repository root): architecture, data model, state flows, integrations, non-functional aspects, gaps; written from the source.
+- Audit (one reviewer on localhost assumed). Fixed, each with a test (`tests/test_unsure_evidence.py`, `tests/test_audit_fixes.py`):
+  1. MRZ read by OCR no longer fires R1 when a line is missing or OCR confidence < 0.5 (`passed=None`).
+  2. Challenge "could not tell" is not a failure: nothing heard / ASR confidence < 0.5, or a face in < 3 frames. Clear wrong answers still fail R3.
+  3. Duplicate search compares identities normalised (`store.identity_key` / `same_identity`): number vs number when both exist, else name.
+  4. Face match is weighted by the compared face's own quality (`face.face_quality`), never a default 1.0 when the probe did not run.
+  5. A challenge scores one case only (`uploads._used_challenges`); the dashboard clears it after scoring.
+  6. Tests for 1-5. 7. One source per threshold (`fusion.MIN_QUALITY`, `quality.MIN_SPEECH_S`). 8. `colab/feat_faces.py` uses
+  `idv.workers.face` crops. 9. One `fit` (`colab/voice_ft.py`), one `auc_eer`, one `ece`. 10. Deleted `document.ocr_mrz_lines` and
+  `XMODAL.DOB_VS_AGE`. 11. `face.embed(img, obs)` reuses a detection. 12. Silero VAD loaded once (`voice._vad`).
+- Behaviour notes: a silent or very noisy replay no longer fires R3 (no challenge evidence instead); a selfie video now gives a face
+  match even without the face probe. Still open (HLD §6 gap 10): a face mismatch on a poor selfie fires R4.
+- `python -m scripts.pipeline all`: 133 tests pass, dashboard loads, six demo scenarios unchanged.
+
+## 2026-10-27 (later): second audit, 14 findings fixed
+See HLD.md §6.2 for the list. Behaviour changes a reviewer will notice: an ID number or MRZ read from the photo that breaks its
+check digit is shown for checking by eye instead of firing R1/R6 (a typed MRZ still fires R1); a face mismatch on a poor face no
+longer fires R4; photos are shrunk to 1600 px before face detection; "Load models now" really retries. Measured during the audit:
+"flux"/"sdxl" in 2% of random 4 MB buffers; two noise-only clips at x-vector cosine 0.995; 9.7 s vs 2.0 s face search (12 MP vs
+1600 px, upside down, RTX 2050).

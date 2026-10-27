@@ -25,7 +25,7 @@ CREATE TABLE audit(
 CREATE TABLE embeddings(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   case_id TEXT, kind TEXT,       -- face | voice
-  identity TEXT,                 -- claimed doc number or name
+  identity TEXT,                 -- store.identity_key: "NUMBER|NAME", upper-case, spaces collapsed
   vec BLOB                       -- float32, L2-normalised
 );
 ```
@@ -38,7 +38,7 @@ No foreign keys or indexes are declared yet. Add `INDEX embeddings(kind)` and `d
 | `status` | str | `completed` |
 | `risk` | int \| null | 0–100 |
 | `band` | enum | see above |
-| `modalities_used` | list[str] | modalities with a check of quality ≥ 0.5 |
+| `modalities_used` | list[str] | modalities with a check of quality ≥ 0.5 and \|LLR\| ≥ 0.05 ("session" excluded) |
 | `checks` | list[Check] | |
 | `rules_fired` | list[str] | `R1`–`R8` |
 | `explanation` | list[{text, cites[]}] | every line cites existing check IDs |

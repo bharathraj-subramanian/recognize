@@ -65,8 +65,15 @@ def test_typed_transcript_triggers_the_digit_check():
     spoken = " ".join(ch.digits)
     case = run_uploaded_case(mrz_text=TD3, challenge=ch, transcript=spoken)
     assert case.check("XMODAL.CHALLENGE.DIGITS").passed is True
-    wrong = run_uploaded_case(mrz_text=TD3, challenge=ch, transcript="1 2 3")
+    wrong = run_uploaded_case(mrz_text=TD3, challenge=session.issue_challenge(), transcript="1 2 3")
     assert "R3" in wrong.rules_fired
+
+
+def test_a_challenge_scores_one_case_only():
+    ch = session.issue_challenge()
+    first = run_uploaded_case(mrz_text=TD3, challenge=ch, transcript=" ".join(ch.digits))
+    with pytest.raises(UploadError, match=f"already used for case {first.case_id}"):
+        run_uploaded_case(mrz_text=TD3, challenge=ch, transcript=" ".join(ch.digits))   # same answer replayed for a new case
 
 
 def test_temp_files_are_deleted_even_on_failure():

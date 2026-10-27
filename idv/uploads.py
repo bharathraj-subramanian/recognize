@@ -26,6 +26,10 @@ LIMITS = {  # kind -> (allowed extensions, max bytes, max seconds or None for im
 # Uploads are not live capture, so the 30 s nonce window cannot apply to the upload step (recording + uploading takes
 # longer). This window covers issue -> score. Controlled capture earns more trust than uploads (PDF 6.1); this earns less.
 CHALLENGE_WINDOW_S = 600.0
+# session_id -> case_id of challenges already used: one challenge per case, so an answer recorded for one case cannot pass
+# another within the window. shortcut: per-process memory, lost on restart (the 10 min window bounds the gap); move to the
+# database when more than one process serves cases.
+_used_challenges: dict[str, str] = {}
 
 
 class UploadError(ValueError):
@@ -84,6 +88,9 @@ def run_uploaded_case(*, selfie: Upload | None = None, document: Upload | None =
         raise UploadError("Add at least one piece of evidence.")
     if challenge is not None and session.verify_token(challenge.token, max_age=CHALLENGE_WINDOW_S) is None:
         raise UploadError(f"The challenge expired (valid {CHALLENGE_WINDOW_S / 60:.0f} min). Issue a new one.")
+    if challenge is not None and challenge.session_id in _used_challenges:
+        raise UploadError(f"This challenge was already used for case {_used_challenges[challenge.session_id]}. "
+                          "Issue a new one and ask the person to record the new digits.")
     with tempfile.TemporaryDirectory(prefix="idv_upload_") as td:
         tmp = Path(td)
         paths = {k: save_upload(tmp, k, u) for k, u in
@@ -100,4 +107,7 @@ def run_uploaded_case(*, selfie: Upload | None = None, document: Upload | None =
                 kw["challenge_digits"] = challenge.digits
             if paths.get("video"):
                 kw["challenge_direction"] = challenge.head_direction
-        return run_case(**kw)
+        case = run_case(**kw)
+    if challenge is not None:   # consumed only once a case is scored: a failed attempt may be retried with it
+        _used_challenges[challenge.session_id] = case.case_id
+    return case

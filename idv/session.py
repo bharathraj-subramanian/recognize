@@ -61,11 +61,11 @@ def verify_token(token: str, now: float | None = None, max_age: float = EXPIRY_S
 
 
 def normalize_spoken_digits(text: str) -> str:
-    """'four eight one 9 oh two' -> '481902'. Digits and number words only."""
+    """'four eight one 9 oh two' -> '481902'. Digits (any script, e.g. Devanagari) and English number words only."""
     out = []
     for tok in re.findall(r"[a-z]+|\d", text.lower()):
         if tok.isdigit():
-            out.append(tok)
+            out.append(str(int(tok)))   # '४' (Devanagari four) -> '4'
         elif tok in _ONES:
             out.append(str(_ONES[tok]))
     return "".join(out)

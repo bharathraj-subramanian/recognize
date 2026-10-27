@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
+from .fusion import MIN_QUALITY
 from .rules import CHECK_TO_RULE, RULES, strong_detector_hits
 from .schema import Check, ExplanationLine
 
@@ -15,7 +16,7 @@ def _span_txt(c: Check) -> str:
     return f" between {s.start_s:.1f} s and {s.end_s:.1f} s"
 
 
-LOW_QUALITY = 0.5   # same cut-off as the abstention rule: below it a modality does not count as "good"
+LOW_QUALITY = MIN_QUALITY   # the abstention rule's cut-off: below it a modality does not count as "good"
 
 # check_id -> (sentence when risky, sentence when reassuring)
 TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
@@ -36,9 +37,6 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
         "The machine-readable zone passes all ICAO 9303 check digits."),
     "DOC.MRZ.EXPIRY": lambda c: (
         "The document has expired.", "The document is within its validity period."),
-    "DOC.FIELD.MRZ_VS_VISUAL": lambda c: (
-        "Fields in the machine-readable zone contradict the printed fields.",
-        "Machine-readable and printed fields agree."),
     "DOC.QR.SIGNATURE": lambda c: (
         "The Aadhaar QR code's UIDAI digital signature is INVALID: the card data has been altered or forged.",
         "The Aadhaar QR code carries a valid UIDAI digital signature (the card data is genuine)."),
@@ -73,9 +71,6 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
     "XMODAL.DUPLICATE": lambda c: (
         "The same face or document number is already linked to a different identity.",
         "No conflicting prior applications were found."),
-    "XMODAL.DOB_VS_AGE": lambda c: (
-        "The document date of birth is implausible for the apparent age.",
-        "The document date of birth is plausible for the apparent age."),
 }
 
 

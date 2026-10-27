@@ -89,11 +89,13 @@ Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.ev
   - *Every card, by OCR (EasyOCR)*: document type, then the ID-number rules (Aadhaar Verhoeff check digit, PAN pattern and
     surname letter, driving-licence state/RTO/year pattern, voter-ID EPIC pattern), the claimed name printed on the card, and
     the validity date. Passport MRZ lines are read from the photo and their check digits verified. When OCR confidence is
-    below 0.5 a field check is marked unsure and never counts against the applicant. On the user's 4 real cards: licence
+    below 0.5 a field check is marked unsure and never counts against the applicant. A number or MRZ read from the photo that
+    breaks its check digit or format is also only "unsure" (one misread character does that; forgers make valid check digits
+    easily): the reviewer checks it by eye or types the MRZ, which keeps full force. On the user's 4 real cards: licence
     detected with a valid number and date; masked Aadhaar detected (QR not readable from that photo); college/other IDs
     have no national format, so only the face match and name checks apply.
-  - Only Aadhaar can be *proven* genuine offline. For the other cards these are consistency checks: they catch invented
-    numbers, expired cards and someone else's card, not a careful forgery that keeps a valid-looking number. Production
+  - Only Aadhaar can be *proven* genuine offline. For the other cards these are consistency checks: they catch expired
+    cards and someone else's card (name), show a suspicious number for the reviewer to check, not a careful forgery that keeps a valid-looking number. Production
     systems close that gap by asking the issuer (DigiLocker, Parivahan, the electoral roll), which needs registered API access.
 - **AI-generated faces:** a probe on five intermediate CLIP layers, trained on 9 public real and generated face sources (clean and
   degraded copies). Sealed test on a generator and real set it never saw (DALL-E 2 vs IMDB): **AUC 0.965, 90.8% accuracy, 8% of real

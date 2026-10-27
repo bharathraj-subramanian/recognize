@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 
+MIN_SPEECH_S = 2.0   # PDF 1.5: under 2 s of speech is rejected as insufficient quality (voice worker and upload checks use this)
+
 
 def image_quality(path_or_array) -> float:
     """Blur (Laplacian variance) and exposure -> q. Returns 0.0 for unreadable input."""
@@ -21,7 +23,7 @@ def image_quality(path_or_array) -> float:
 
 def audio_quality(samples: np.ndarray, sr: int, speech_seconds: float) -> float:
     """Speech duration + crude SNR. Under 2 s of speech is rejected (PDF 1.5)."""
-    if speech_seconds < 2.0 or samples.size == 0:
+    if speech_seconds < MIN_SPEECH_S or samples.size == 0:
         return 0.0
     x = samples.astype(np.float64)
     frame = max(int(0.02 * sr), 1)

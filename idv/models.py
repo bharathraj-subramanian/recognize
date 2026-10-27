@@ -98,6 +98,12 @@ def _load(key: str, fn):
     return _cache[key]
 
 
+def forget_failures() -> None:
+    """Let the next load retry the models that failed before (e.g. a download during a network outage)."""
+    for key in [k for k, v in _cache.items() if v is None]:
+        del _cache[key]
+
+
 def is_memory_error(e: BaseException) -> bool:
     """GPU out of memory (cuBLAS reports it as an execution failure), or Windows refusing to commit more RAM."""
     msg = str(e).lower()
@@ -217,7 +223,7 @@ def speaker_model():
 
 
 def calibration(key: str) -> tuple[float, float] | None:
-    """Platt parameters (a, b) so p_cal = sigmoid(a*logit(p_raw)+b), fitted by eval/calibrate_detectors.py."""
+    """Platt parameters (a, b) so p_cal = sigmoid(a*logit(p_raw)+b), fitted by `python -m eval.eval_detectors --calibrate`."""
     try:
         d = json.loads(CALIBRATION_PATH.read_text(encoding="utf-8"))[key]
         if d.get("model") == model_id(key):

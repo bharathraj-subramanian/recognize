@@ -30,7 +30,7 @@ Session (challenge)  ──issues nonce──▶  Case ──has many──▶ C
 - Canonical check IDs live in three places that must stay in sync: `rules.CHECK_TO_RULE`, `explain.TEMPLATES`, `eval/make_synthetic_cases.py`.
 - Document checks from the card image (`idv/workers/idcard.py`): `DOC.QR.SIGNATURE` (UIDAI signature; failure -> R1),
   `DOC.QR.PHOTO_MATCH` (signed QR photo vs selfie; R4), `DOC.QR.FIELDS` (claimed vs signed name; R6), `DOC.ID.NUMBER`
-  (number rules per card type; R6), `DOC.FIELD.NAME_VS_CLAIM` (R6), `DOC.VALIDITY` (licence expiry; R7). They are in
+  (number rules per card type; a failure is shown but never fires a rule: likely an OCR misread), `DOC.FIELD.NAME_VS_CLAIM` (R6), `DOC.VALIDITY` (licence expiry; R7). They are in
   `CHECK_TO_RULE` and `TEMPLATES` but not yet in the fuser's training slots, so they act through the rules: a failure raises
   the risk floor, a pass does not lower the score. Add them to `make_synthetic_cases.py` and retrain the fuser to change that.
 - `passed = None` means "could not tell" (e.g. OCR confidence below 0.5, or an Aadhaar QR too small to read): never evidence.

@@ -59,10 +59,11 @@ st.sidebar.caption("Face and voice detectors are real but weak; see PROGRESS.md 
                    "Demo cases from eval.seed_demo use simulated detector outputs.")
 
 
-@st.cache_resource(show_spinner=False)
 def warm_models() -> dict[str, str]:
-    """Load every model once per server process. Returns {model: 'ok' | problem}."""
+    """Load every model (each is cached once loaded, in idv.models). Returns {model: 'ok' | problem}. Not st-cached: a click
+    must retry what failed, and models.forget_failures() lets a failed download be tried again."""
     from idv.workers import face
+    models.forget_failures()
     loaders = {"face detector + embeddings": models.face_stack, "CLIP ViT-L/14 (face probe)": models.clip_vision,
                "face match (ArcFace)": models.arcface, "document OCR": models.ocr,
                "voice spoof classifier": lambda: models.hf_classifier("voice_cls"), "speech recognition": models.whisper,
@@ -74,8 +75,6 @@ def warm_models() -> dict[str, str]:
         except Exception as e:      # out of memory: reported here, retried on the next click or case
             status[name] = f"not loaded ({type(e).__name__}: {str(e)[:60]})"
     status["face probe head"] = "ok" if face.load_probe() else "missing (train with colab/train_faces.py on Colab)"
-    if any(v != "ok" for v in status.values()):
-        warm_models.clear()  # do not cache a partial failure; the next click retries
     return status
 
 

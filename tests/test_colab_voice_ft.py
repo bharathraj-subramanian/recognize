@@ -1,4 +1,4 @@
-"""Tests for colab/voice_ft.py audio helpers (no GPU/torch needed). Codec round trips need ffmpeg and are skipped without it."""
+"""Tests for colab/voice_ft.py audio helpers and the shared head trainer (no GPU needed). Codec round trips need ffmpeg and are skipped without it."""
 import random
 import shutil
 import sys
@@ -121,3 +121,11 @@ def test_degrade_is_deterministic_for_every_eval_condition():
         except Exception as e:   # a codec missing from this ffmpeg build
             pytest.skip(f"{cond}: {type(e).__name__}")
         assert np.allclose(a, b) and len(a) == len(x)
+
+
+def test_shared_head_trainer_separates_a_linear_problem():
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(400, 5)).astype(np.float32)
+    y = (X[:, 0] > 0).astype(np.int64)
+    mu, sd, W, b = v.fit(X, y, np.ones(400, np.float32), 1.0)   # used by train_faces, train_voice_multi and tamper
+    assert ((((X - mu) / sd) @ W + b > 0) == y).mean() > 0.95

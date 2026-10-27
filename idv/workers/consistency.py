@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from ..fusion import MIN_QUALITY
 from ..schema import Check
 from ..session import normalize_spoken_digits
 
@@ -14,16 +15,29 @@ FACE_THRESHOLDS = {"face_arcface": (0.25, 0.40), "face": (0.35, 0.60)}
 VOICE_DUPLICATE_THRESHOLD = 0.86  # WavLM x-vector cosine; 0.86 is the model card's same-speaker threshold
 
 
+MIN_ASR_CONF = 0.5   # below this a wrong transcript is more likely a mishearing than a wrong answer
+
+
 def check_digits(expected: str, transcript: str, asr_conf: float = 1.0) -> Check:
+    """A clearly heard wrong answer fails (a replay says other words); nothing heard, or a wrong answer heard with low
+    confidence, is 'could not tell' (passed=None) so a quiet or noisy genuine recording cannot trigger rule R3."""
     observed = normalize_spoken_digits(transcript)
-    ok = observed == expected
+    ok = expected in observed   # 'going to read 4 8 1...' adds a 2; a random 6-digit code cannot appear by chance
+    unsure = not ok and (not transcript.strip() or asr_conf < MIN_ASR_CONF)
     return Check(check_id="XMODAL.CHALLENGE.DIGITS", modality="voice+session", kind="consistency",
-                 passed=ok, expected=expected, observed=observed or "(none)",
-                 llr_contribution=-0.9 if ok else 4.0, quality=max(asr_conf, 0.5), model_version="whisper@asr")
+                 passed=None if unsure else ok, expected=expected,
+                 observed=(observed or "(none)") + (f" (speech recognition unsure, confidence {asr_conf:.2f})" if unsure else ""),
+                 llr_contribution=0.0 if unsure else -0.9 if ok else 4.0, quality=max(asr_conf, 0.5),
+                 model_version="whisper@asr")
 
 
-def check_head_turn(expected_direction: str, observed_yaw_sign: int) -> Check:
-    """observed_yaw_sign: +1 = turned right, -1 = turned left, 0 = no turn."""
+def check_head_turn(expected_direction: str, observed_yaw_sign: int | None) -> Check:
+    """observed_yaw_sign: +1 = turned right, -1 = turned left, 0 = no turn, None = too few frames with a face to tell
+    (passed=None: a dark or badly framed video is not evidence of a replay)."""
+    if observed_yaw_sign is None:
+        return Check(check_id="XMODAL.CHALLENGE.HEAD", modality="face_video+session", kind="consistency",
+                     passed=None, expected=expected_direction, observed="face found in too few frames to tell",
+                     llr_contribution=0.0, quality=0.0, model_version="pose@1")
     obs = {1: "right", -1: "left", 0: "none"}[observed_yaw_sign]
     ok = obs == expected_direction
     return Check(check_id="XMODAL.CHALLENGE.HEAD", modality="face_video+session", kind="consistency",
@@ -31,15 +45,18 @@ def check_head_turn(expected_direction: str, observed_yaw_sign: int) -> Check:
                  llr_contribution=-0.7 if ok else 3.0, quality=1.0, model_version="pose@1")
 
 
-def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, age_gap_years: float = 0.0,
-                     kind: str = "face_arcface") -> Check:
+def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, kind: str = "face_arcface") -> Check:
+    """A mismatch on a poor face (quality < MIN_QUALITY) is 'could not tell': a tiny or blurry face scores low even for the
+    same person, so it must not fire R4 and skip the abstention that asks for a new selfie."""
     a, b = np.asarray(doc_emb, float), np.asarray(selfie_emb, float)
     cos = float(a @ b / ((np.linalg.norm(a) * np.linalg.norm(b)) or 1.0))
-    thr = FACE_THRESHOLDS[kind][0] - (0.05 if age_gap_years >= 10 else 0.0)  # widen for old doc photos
+    thr = FACE_THRESHOLDS[kind][0]
     ok = cos >= thr
-    llr = float(np.clip((thr - cos) * 12.0, -3.0, 4.0))
-    return Check(check_id="XMODAL.FACE_MATCH", modality="face+document", kind="consistency", passed=ok,
-                 expected=f">={thr:.2f}", observed=f"{cos:.2f}", llr_contribution=llr, quality=quality,
+    unsure = not ok and quality < MIN_QUALITY
+    llr = 0.0 if unsure else float(np.clip((thr - cos) * 12.0, -3.0, 4.0))
+    return Check(check_id="XMODAL.FACE_MATCH", modality="face+document", kind="consistency", passed=None if unsure else ok,
+                 expected=f">={thr:.2f}", observed=f"{cos:.2f}" + (f" (selfie quality {quality:.2f}: too poor to tell)" if unsure else ""),
+                 llr_contribution=llr, quality=quality,
                  model_version="arcface-r50" if kind == "face_arcface" else "facenet-vggface2",
                  detail={"cosine": cos, "threshold": thr})
 

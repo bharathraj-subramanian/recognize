@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 from pathlib import Path
@@ -80,6 +81,39 @@ def add_embedding(con, case_id: str, kind: str, identity: str, vec) -> None:
     con.commit()
 
 
+def _num(s) -> str:
+    return re.sub(r"[^A-Z0-9]", "", str(s or "").upper())   # '1234 5678 9012' == '123456789012', 'MH-12-...' == 'MH12...'
+
+
+def _name(s) -> str:
+    return " ".join(sorted(re.sub(r"[^A-Z]", " ", str(s or "").upper()).split()))   # 'S. Bharathraj' == 'Bharathraj S'
+
+
+def identity_key(claimed: dict) -> str:
+    """'NUMBER|NAME' normalised, or '' when neither is claimed (then nothing is compared or stored)."""
+    num, name = _num(claimed.get("doc_number")), _name(claimed.get("name"))
+    return f"{num}|{name}" if num or name else ""
+
+
+def same_identity(a: str, b: str) -> bool:
+    """Different identity only when a field claimed on both sides differs: the number when both cases have one, otherwise
+    the name. So the same person adding their number later is the same identity, one face under two document numbers is
+    not, and nothing comparable (only a number on one side, only a name on the other) is no evidence of a second identity."""
+    if "|" not in b:
+        a, b = b, a
+    if "|" not in b:                     # both stored before identity_key
+        return _num(a) == _num(b)
+    n, m = b.split("|", 1)
+    nb, mb = _num(n), _name(m)
+    if "|" not in a:                     # stored before identity_key: a bare number (it has digits) or a bare name
+        return (not nb or _num(a) == nb) if any(ch.isdigit() for ch in a) else (not mb or _name(a) == mb)
+    n, m = a.split("|", 1)
+    na, ma = _num(n), _name(m)
+    if na and nb:
+        return na == nb
+    return not (ma and mb) or ma == mb
+
+
 def find_duplicates(con, kind: str, vec, identity: str, threshold: float, exclude_case: str = ""):
     """Return [(case_id, similarity, other_identity)] above threshold linked to a *different* identity."""
     v = np.asarray(vec, dtype=np.float32)
@@ -87,7 +121,7 @@ def find_duplicates(con, kind: str, vec, identity: str, threshold: float, exclud
     hits = []
     for case_id, ident, blob in con.execute(
             "SELECT case_id, identity, vec FROM embeddings WHERE kind=?", (kind,)):
-        if case_id == exclude_case or ident == identity:
+        if case_id == exclude_case or same_identity(ident, identity):
             continue
         sim = float(v @ np.frombuffer(blob, dtype=np.float32))
         if sim >= threshold:

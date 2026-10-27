@@ -20,7 +20,7 @@ def test_head_turn_direction_conventions():
     nose_to_image_right = [0, 0, 0.1, 0.3, 0.45, 0.5, 0.5, 0.5]
     assert face.head_turn_direction(nose_to_image_right) == -1      # user turned to THEIR left (un-mirrored)
     assert face.head_turn_direction(nose_to_image_right, mirrored=True) == 1
-    assert face.head_turn_direction([0.0, 0.1]) == 0                # too few frames
+    assert face.head_turn_direction([0.0, 0.1]) is None             # too few frames: cannot tell (not "no turn")
 
 
 def test_head_turn_check_uses_expected_direction():

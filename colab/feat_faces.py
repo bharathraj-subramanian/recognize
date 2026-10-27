@@ -19,12 +19,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from idv.workers.face import cap_crop, square_crop  # noqa: E402  the product's own crop, so training cannot drift from scoring
+
 OUT = Path("/content/feats/faces")
 OUT.mkdir(parents=True, exist_ok=True)
 CLIP_ID = "openai/clip-vit-large-patch14"
 LAYERS = (8, 12, 16, 20, 24)
 N = 2000          # images per source
-SIDE, CROP_CAP = 256, 160
+SIDE = 256
 EXT = (".jpg", ".jpeg", ".png", ".webp")
 
 
@@ -130,17 +133,6 @@ def degraded(img, rng):
         a = np.asarray(img).astype(np.float32) + np.random.default_rng(rng.randint(0, 2 ** 31)).normal(0, rng.uniform(2, 8), (img.size[1], img.size[0], 3))
         img = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     return jpeg(img, rng.randint(20, 70))
-
-
-def square_crop(img, box, margin=0.35):
-    x0, y0, x1, y1 = box
-    cx, cy, half = (x0 + x1) / 2, (y0 + y1) / 2, max(x1 - x0, y1 - y0) * (1 + margin) / 2
-    return img.crop((int(cx - half), int(cy - half), int(cx + half), int(cy + half)))
-
-
-def cap_crop(c):
-    """Same rule at train and run time: a crop larger than CROP_CAP px is resized down to it (keeps sharpness comparable)."""
-    return c.resize((CROP_CAP, CROP_CAP), Image.LANCZOS) if c.size[0] > CROP_CAP else c
 
 
 class Extractor:

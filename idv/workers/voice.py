@@ -9,6 +9,7 @@ Treat it as one input to fusion.
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import subprocess
@@ -19,12 +20,11 @@ import numpy as np
 
 from .. import models
 from ..fusion import llr_from_p
-from ..quality import audio_quality
+from ..quality import MIN_SPEECH_S, audio_quality
 from ..schema import Check, Span
 
 SR = 16000
 WIN_S, HOP_S = 4.0, 2.0
-MIN_SPEECH_S = 2.0  # PDF 1.5: under 2 s of speech is rejected as insufficient quality
 
 
 def load_audio(path: str | Path) -> np.ndarray | None:
@@ -52,12 +52,19 @@ def load_audio(path: str | Path) -> np.ndarray | None:
     return x.astype(np.float32)
 
 
+@functools.lru_cache(maxsize=1)
+def _vad():
+    """Silero VAD, loaded once per process (it is called several times per case). A failed load is not cached."""
+    from silero_vad import load_silero_vad
+    return load_silero_vad()
+
+
 def speech_segments(x: np.ndarray) -> list[tuple[float, float]]:
     """Speech spans in seconds. Silero VAD; falls back to a crude energy gate if it cannot load."""
     try:
         import torch
-        from silero_vad import get_speech_timestamps, load_silero_vad
-        ts = get_speech_timestamps(torch.from_numpy(x), load_silero_vad(), sampling_rate=SR, return_seconds=True)
+        from silero_vad import get_speech_timestamps
+        ts = get_speech_timestamps(torch.from_numpy(x), _vad(), sampling_rate=SR, return_seconds=True)
         return [(t["start"], t["end"]) for t in ts]
     except Exception:
         frame = SR // 50

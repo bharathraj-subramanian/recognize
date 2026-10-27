@@ -9,9 +9,13 @@ Writes /content/out/voice_probe_v2.json and /content/out/voice_metrics.txt."""
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from voice_ft import fit  # noqa: E402  the shared GPU logistic-regression head trainer
 
 FEATS = Path("/content/feats/voice")
 OUT = Path("/content/out")
@@ -47,28 +51,6 @@ def stack(d, names, layers):
     for k in (0, 1):
         w[y == k] *= 0.5 / w[y == k].sum()
     return X, y, w * len(y)
-
-
-def fit(X, y, w, C):
-    import torch
-    dev = "cuda" if torch.cuda.is_available() else "cpu"
-    Xt = torch.from_numpy(X).to(dev); yt = torch.from_numpy(y).float().to(dev); wt = torch.from_numpy(w).float().to(dev)
-    mu = (Xt * wt[:, None]).sum(0) / wt.sum()
-    sd = (((Xt - mu) ** 2 * wt[:, None]).sum(0) / wt.sum()).sqrt() + 1e-6
-    Xs = (Xt - mu) / sd
-    W = torch.zeros(X.shape[1], device=dev, requires_grad=True)
-    b = torch.zeros(1, device=dev, requires_grad=True)
-    lam = 1.0 / (C * len(y))
-    opt = torch.optim.LBFGS([W, b], lr=1.0, max_iter=250, line_search_fn="strong_wolfe")
-
-    def closure():
-        opt.zero_grad()
-        z = Xs @ W + b
-        loss = (wt * torch.nn.functional.softplus(-(2 * yt - 1) * z)).mean() + lam * (W ** 2).sum()
-        loss.backward()
-        return loss
-    opt.step(closure)
-    return mu.cpu().numpy(), sd.cpu().numpy(), W.detach().cpu().numpy(), float(b.item())
 
 
 def evaluate(model, d, name, layers):

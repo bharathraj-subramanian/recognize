@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import time
 import uuid
-from pathlib import Path
 
 from . import models, store
 from .explain import build_explanation
@@ -20,8 +19,7 @@ from .workers import face, idcard, voice
 from .workers.metadata import analyze_metadata
 
 
-def run_case(*, claimed: dict | None = None, image_path: str | Path | None = None,
-             mrz_lines: list[str] | None = None, printed_fields: dict | None = None,
+def run_case(*, claimed: dict | None = None, mrz_lines: list[str] | None = None,
              challenge_digits: str | None = None, transcript: str | None = None,
              doc_embedding=None, selfie_embedding=None, voice_embedding=None,
              selfie_path=None, doc_image_path=None, video_path=None, audio_path=None,
@@ -62,20 +60,23 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
             return None
 
     audio_src = audio_path or video_path
+    selfie_q = None   # quality of the face the selfie embedding was taken from
     if selfie_path:
         r = guarded("face_image", lambda: face.analyze_face_image(selfie_path))
         if r:
             checks += r[0]
-            selfie_embedding = selfie_embedding if selfie_embedding is not None else r[1]
+            if selfie_embedding is None:
+                selfie_embedding, selfie_q = r[1], r[2]
     if video_path:
         r = guarded("face_video", lambda: face.analyze_face_video(video_path, mirrored=mirrored_video))
         if r:
-            vchecks, turn, best = r
+            vchecks, turn, best, best_q = r
             checks += vchecks
             if challenge_direction:
                 checks.append(check_head_turn(challenge_direction, turn))
             if selfie_embedding is None and best is not None:
-                selfie_embedding = guarded("face_embed", lambda: face.embed(best))
+                selfie_embedding = guarded("face_embed", lambda: face.embed(best.image, best))
+                selfie_q = best_q
     if doc_image_path and doc_embedding is None:
         doc_embedding = guarded("doc_portrait", lambda: face.embed(doc_image_path))
     if audio_src:
@@ -94,12 +95,12 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
                     checks.append(check_digits(challenge_digits, heard, asr_conf))
                     transcript = heard
                     challenge_digits = None  # already checked
-            if voice_embedding is None:
+            if voice_embedding is None and vchk:   # only real speech: x-vectors of two silent clips match (cosine 0.99)
                 voice_embedding = guarded("speaker", lambda: voice.speaker_embedding(audio_src, x=x))
 
     # Metadata for every supplied image (a generated document photo matters as much as the selfie). Per check ID keep the
     # most suspicious result and record which image it came from.
-    sources = [(role, p) for role, p in (("image", image_path), ("selfie", selfie_path), ("document", doc_image_path)) if p]
+    sources = [(role, p) for role, p in (("selfie", selfie_path), ("document", doc_image_path)) if p]
     if sources:
         merged: dict[str, Check] = {}
         for role, path in sources:
@@ -110,7 +111,7 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
         checks += list(merged.values())
 
     if mrz_lines:
-        doc_checks, _ = timed("document", lambda: analyze_document(mrz_lines, printed_fields))
+        doc_checks, _ = timed("document", lambda: analyze_document(mrz_lines))
         checks += doc_checks
 
     if challenge_digits is not None and transcript is not None:
@@ -118,8 +119,10 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
 
     if doc_embedding is not None and selfie_embedding is not None:
         # A match is only as trustworthy as the selfie: a small or blurry face (e.g. a downloaded or generated picture) must
-        # not count as strong evidence just because it resembles the ID photo.
-        selfie_q = next((c.quality for c in checks if c.check_id == "FACE.IMG.GENERATED"), 1.0)
+        # not count as strong evidence just because it resembles the ID photo. The quality comes from the face itself, not
+        # from the generated-face check, which is missing when CLIP or the probe could not run.
+        if selfie_q is None:   # embedding passed in by the caller: use its own detector check, if it sent one
+            selfie_q = next((c.quality for c in checks if c.check_id == "FACE.IMG.GENERATED"), 1.0)
         checks.append(check_face_match(doc_embedding, selfie_embedding, quality=selfie_q, kind=face.embed_kind()))
 
     if doc_image_path:   # Aadhaar Secure QR signature, ID-number rules, printed name, validity, passport MRZ read from the image
@@ -128,7 +131,7 @@ def run_case(*, claimed: dict | None = None, image_path: str | Path | None = Non
 
     # Without a claimed name or document number there is no identity to compare: a repeat upload of the same person would
     # look like "same face, different identity" (R5). So no duplicate check and nothing remembered for such a case.
-    identity = str(claimed.get("doc_number") or claimed.get("name") or "")
+    identity = store.identity_key(claimed)
     if con is not None and identity and (selfie_embedding is not None or voice_embedding is not None):
         hits = []
         if selfie_embedding is not None:

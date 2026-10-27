@@ -72,14 +72,16 @@ def test_aadhaar_number_rule_and_masking():
     ok = idcard.number_check("aadhaar", f"GOVERNMENT OF INDIA\n{num[:4]} {num[4:8]} {num[8:]}", 0.9)
     assert ok.passed is True and num not in ok.observed and num[-4:] in ok.observed
     bad = idcard.number_check("aadhaar", f"{num[:4]} {num[4:8]} {num[8:11]}{(int(num[11]) + 1) % 10}", 0.9)
-    assert bad.passed is False and evaluate_rules([bad])[0] == ["R6"]
+    assert bad.passed is None and evaluate_rules([bad])[0] == [] and "by eye" in bad.observed   # likely a misread digit
     unsure = idcard.number_check("aadhaar", f"{num[:4]} {num[4:8]} {num[8:11]}{(int(num[11]) + 1) % 10}", 0.2)
     assert unsure.passed is None and evaluate_rules([unsure])[0] == []   # never accuse on unreadable text
 
 
 def test_pan_pattern_and_surname_letter():
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPE1234F", 0.9, "Anna Eriksson").passed is True
-    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPK1234F", 0.9, "Anna Eriksson").passed is False
+    assert idcard.number_check("pan", "INCOME TAX DEPARTMENT ABCPK1234F", 0.9, "Anna Eriksson").passed is None   # not accused
+    assert idcard.number_check("pan", "ABCPS1234X", 0.9, "S Bharathraj").passed is True     # surname may be any word
+    assert idcard.number_check("pan", "ABCPS1234X", 0.9, "Bharathraj S").passed is True
     assert idcard.number_check("pan", "INCOME TAX DEPARTMENT no number", 0.9) is None   # a misread is not a forgery
 
 
@@ -126,7 +128,7 @@ def test_doc_type_detection():
 def test_driving_licence_and_validity():
     dl = idcard.number_check("driving_licence", "DRIVING LICENCE TN09 2019 0001234", 0.9)
     assert dl.passed is True
-    assert idcard.number_check("driving_licence", "DRIVING LICENCE ZZ09 2019 0001234", 0.9).passed is False
+    assert idcard.number_check("driving_licence", "DRIVING LICENCE ZZ09 2019 0001234", 0.9).passed is None   # misread?
     v = idcard.validity_check("Valid Till 12-05-2021", 0.9, today=date(2026, 10, 26))
     assert v.passed is False and evaluate_rules([v])[0] == ["R7"]
     assert idcard.validity_check("Valid Till 12-05-2031", 0.9, today=date(2026, 10, 26)).passed is True
@@ -141,6 +143,17 @@ def test_claimed_name_on_card():
     assert idcard.name_check("Name: ANNA ERIKSSON\nDOB 01/01/2000", "Anna Eriksson", 0.9).passed is True
     assert idcard.name_check("Name: BO LIND", "Anna Eriksson", 0.9).passed is False
     assert idcard.name_check("anything", "", 0.9) is None
+
+
+def test_name_on_its_own_ocr_line_is_found():
+    card = "GOVERNMENT OF INDIA\nANNA ERIKSSON\nDOB: 01/01/1990\nFEMALE"   # OCR puts each text box on its own line
+    assert idcard.name_check(card, "Anna Eriksson", 0.9).passed is True
+
+
+def test_initials_on_the_card_match_the_full_claimed_name():
+    assert idcard.name_check("BHARATHRAJ S\nDOB 01/01/1990", "Bharathraj Subramanian", 0.9).passed is True
+    assert idcard._name_score("Bharathraj Subramanian", "BHARATHRAJ S") >= 0.8      # also the signed Aadhaar QR name
+    assert idcard.name_check("RAVI KUMAR\nDOB 01/01/1990", "Bharathraj Subramanian", 0.9).passed is False
 
 
 def test_masked_aadhaar_is_recognised():

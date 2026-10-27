@@ -170,11 +170,20 @@ def _mask(s: str) -> str:
     return "*" * max(len(s) - 4, 0) + s[-4:]
 
 
+def _words(s: str) -> list[str]:
+    return re.sub(r"[^A-Z]", " ", s.upper()).split()   # a line break is a word break: OCR puts each text box on its own line
+
+
 def _name_score(a: str, b: str) -> float:
-    a, b = re.sub(r"[^A-Z ]", "", a.upper()).split(), re.sub(r"[^A-Z ]", "", b.upper()).split()
+    """Mean over the words of `a` of the best match in `b`. An initial ("S") matches any word starting with that letter:
+    cards often print "BHARATHRAJ S" for "Bharathraj Subramanian"."""
+    a, b = _words(a), _words(b)
     if not a or not b:
         return 0.0
-    return float(np.mean([max(SequenceMatcher(None, w, x).ratio() for x in b) for w in a]))
+
+    def sim(w: str, x: str) -> float:
+        return 1.0 if min(len(w), len(x)) == 1 and w[0] == x[0] else SequenceMatcher(None, w, x).ratio()
+    return float(np.mean([max(sim(w, x) for x in b) for w in a]))
 
 
 def _doc(check_id, passed, llr, q, observed, expected=None, detail=None, version="idcard@1") -> Check:
@@ -182,8 +191,18 @@ def _doc(check_id, passed, llr, q, observed, expected=None, detail=None, version
                  quality=q, observed=observed, expected=expected, model_version=version, detail=detail or {})
 
 
+def _number(ok: bool, sure: bool, llr_ok: float, conf: float, observed: str, expected: str, kind: str) -> Check:
+    """The number is read from a photo, and one misread character (8 for 3, NH for MH) breaks a check digit or format rule,
+    while a forger makes valid check digits easily. So a failure is 'could not tell', shown for the reviewer to check by
+    eye; only a sure pass counts as evidence."""
+    passed = True if ok and sure else None
+    if not ok:
+        observed += " (read from the photo: check the number on the card by eye)"
+    return _doc("DOC.ID.NUMBER", passed, llr_ok if passed else 0.0, conf, observed, expected, {"doc_type": kind})
+
+
 def number_check(kind: str, text: str, conf: float, claimed_name: str = "", today: date | None = None) -> Check | None:
-    """Rules of the ID number printed on the card. passed=None when OCR is too unsure to accuse a forgery."""
+    """Rules of the ID number printed on the card. A pass needs OCR confidence >= MIN_OCR_CONF; a failure never accuses."""
     T = text.upper().replace("O", "0") if kind == "aadhaar" else text.upper()
     sure = conf >= MIN_OCR_CONF
     if kind == "aadhaar":
@@ -192,34 +211,33 @@ def number_check(kind: str, text: str, conf: float, claimed_name: str = "", toda
             return None
         num = "".join(m.groups())
         ok = verhoeff_ok(num)
-        return _doc("DOC.ID.NUMBER", ok if sure else None, (-0.8 if ok else 3.0) if sure else 0.0, conf,
-                    f"Aadhaar {_mask(num)}: check digit {'valid' if ok else 'INVALID'}", "valid Verhoeff check digit",
-                    {"doc_type": kind})
+        return _number(ok, sure, -0.8, conf, f"Aadhaar {_mask(num)}: check digit {'valid' if ok else 'INVALID'}",
+                       "valid Verhoeff check digit", kind)
     if kind == "pan":
         m = PAN_RE.search(T)
         if not m:
             return None   # usually one misread character, not a forgery: no evidence either way
         pan = m.group(1)
-        surname = claimed_name.split()[-1].upper() if claimed_name.strip() else ""
-        ok = not surname or pan[3] != "P" or pan[4] == surname[0]   # individuals: 5th letter = surname initial
-        return _doc("DOC.ID.NUMBER", ok if sure else None, (-0.6 if ok else 2.5) if sure else 0.0, conf,
-                    f"PAN {_mask(pan)}: pattern valid" + ("" if ok else "; 5th letter does not match the surname"),
-                    "pattern + surname initial", {"doc_type": kind})
+        # individuals: 5th letter = surname initial. Any word may be the surname (initials, father's name first, typing order)
+        initials = {w[0] for w in _words(claimed_name)}
+        ok = not initials or pan[3] != "P" or pan[4] in initials
+        return _number(ok, sure, -0.6, conf,
+                       f"PAN {_mask(pan)}: pattern valid" + ("" if ok else "; 5th letter is no initial of the claimed name"),
+                       "pattern + surname initial", kind)
     if kind == "driving_licence":
         m = DL_RE.search(T)
         if not m:
             return None
         st, _, yr, _ = m.groups()
         ok = st in STATES and int(yr) <= (today or date.today()).year
-        return _doc("DOC.ID.NUMBER", ok if sure else None, (-0.5 if ok else 2.0) if sure else 0.0, conf,
-                    f"licence number {_mask(''.join(m.groups()))}: {'valid' if ok else 'INVALID'} state/year",
-                    "state code + RTO + year + serial", {"doc_type": kind})
+        return _number(ok, sure, -0.5, conf,
+                       f"licence number {_mask(''.join(m.groups()))}: {'valid' if ok else 'INVALID'} state/year",
+                       "state code + RTO + year + serial", kind)
     if kind == "voter_id":
         m = EPIC_RE.search(T)
         if not m:
             return None
-        return _doc("DOC.ID.NUMBER", True if sure else None, -0.4 if sure else 0.0, conf,
-                    f"EPIC {_mask(m.group(1))}: pattern valid", "AAA9999999", {"doc_type": kind})
+        return _number(True, sure, -0.4, conf, f"EPIC {_mask(m.group(1))}: pattern valid", "AAA9999999", kind)
     return None
 
 
@@ -249,7 +267,7 @@ def validity_check(text: str, conf: float, today: date | None = None) -> Check |
 def name_check(text: str, claimed_name: str, conf: float) -> Check | None:
     if not claimed_name.strip():
         return None
-    words = [w for w in re.sub(r"[^A-Za-z ]", " ", claimed_name).split() if len(w) > 1]
+    words = [w for w in _words(claimed_name) if len(w) > 1]
     if not words:
         return None
     s = _name_score(" ".join(words), text)
@@ -288,9 +306,10 @@ def analyze_card(path, selfie_embedding=None, claimed: dict | None = None, today
                            "readable Secure QR", {"doc_type": "aadhaar"}, "uidai-secure-qr"))
     if kind == "passport":
         from .document import analyze_document
-        mrz = [t.replace(" ", "") for t, _ in lines if t.count("<") >= 3 and len(t.replace(" ", "")) in (30, 44)]
-        if mrz:
-            checks += analyze_document(mrz[-3:] if len(mrz) >= 3 else mrz[-2:], ocr_conf=conf, today=today)[0]
+        mrz = [(t.replace(" ", ""), c) for t, c in lines if t.count("<") >= 3 and len(t.replace(" ", "")) in (30, 44)]
+        mrz = mrz[-3:] if len(mrz) >= 3 else mrz[-2:]
+        if mrz:   # judged with the MRZ lines' own confidence, not the card's
+            checks += analyze_document([t for t, _ in mrz], ocr_conf=min(c for _, c in mrz), today=today, from_ocr=True)[0]
     else:
         # A number is judged with the confidence of the line it was read from, not the card's average: one blurry
         # number line on an otherwise clear card must not count as a forgery.
@@ -314,13 +333,19 @@ def _qr_photo_match(jp2: bytes, selfie_embedding) -> list[Check]:
     except Exception:
         return []
     im = im.resize((im.width * 4, im.height * 4), Image.BICUBIC)
-    e = face.embed(im)
+    obs = face.detect(im)
+    e = face.embed(im, obs) if obs is not None else None
     if e is None:
         return []
+    from ..fusion import MIN_QUALITY
     from .consistency import FACE_THRESHOLDS
     kind = face.embed_kind()
     thr = FACE_THRESHOLDS[kind][0]
+    q = face.face_quality(obs.image, obs)
     cos = float(np.dot(e, selfie_embedding) / (np.linalg.norm(e) * np.linalg.norm(selfie_embedding) or 1.0))
     ok = cos >= thr
-    return [_doc("DOC.QR.PHOTO_MATCH", ok, float(np.clip((thr - cos) * 12.0, -3.0, 4.0)), 1.0,
-                 f"{cos:.2f}", f">={thr:.2f}", {"cosine": cos}, "uidai-secure-qr+" + kind)]
+    unsure = not ok and q < MIN_QUALITY   # a poor face scores low even for the same person: not evidence of a mismatch
+    return [_doc("DOC.QR.PHOTO_MATCH", None if unsure else ok,
+                 0.0 if unsure else float(np.clip((thr - cos) * 12.0, -3.0, 4.0)), q,
+                 f"{cos:.2f}" + (f" (QR photo quality {q:.2f}: too poor to tell)" if unsure else ""), f">={thr:.2f}",
+                 {"cosine": cos}, "uidai-secure-qr+" + kind)]

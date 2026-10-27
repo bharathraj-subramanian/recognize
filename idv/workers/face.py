@@ -34,10 +34,16 @@ class FaceObs:
         return (self.box[3] - self.box[1]) / max(self.image_wh[1], 1)
 
 
+MAX_SIDE = 1600   # larger photos are shrunk first: an upside-down 12 MP photo took 9.7 s to search vs 2.0 s at 1600 px,
+                  # and every later step crops the face to 112-224 px anyway
+
+
 def _open(path_or_img):
     from PIL import Image, ImageOps
     img = path_or_img if isinstance(path_or_img, Image.Image) else Image.open(path_or_img)
-    return ImageOps.exif_transpose(img).convert("RGB")  # honour the phone's orientation tag first
+    img = ImageOps.exif_transpose(img).convert("RGB")  # honour the phone's orientation tag first (both return a copy)
+    img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
+    return img
 
 
 def _largest(mtcnn, img):
@@ -173,12 +179,13 @@ def _arcface(obs: FaceObs) -> np.ndarray | None:
     return e / (np.linalg.norm(e) or 1.0)
 
 
-def embed(path_or_img) -> np.ndarray | None:
+def embed(path_or_img, obs: FaceObs | None = None) -> np.ndarray | None:
     """512-d L2-normalised embedding of the largest face: ArcFace when available (much better on webcam vs ID-card
-    photos), else VGGFace2 FaceNet. None without a face."""
+    photos), else VGGFace2 FaceNet. None without a face. Pass `obs` when the face was already detected: detection with
+    the rotation search is the expensive part (up to 8 MTCNN + 8 CLIP passes)."""
     import torch
     stack = models.face_stack()
-    obs = detect(path_or_img) if stack else None
+    obs = (obs or detect(path_or_img)) if stack else None
     if stack is None or obs is None:
         return None
     if models.arcface() is not None:
@@ -273,7 +280,7 @@ def classify_generated(path_or_img, obs: FaceObs | None = None) -> tuple[float, 
     probe = load_probe()
     if probe is None:
         return None
-    img = _open(path_or_img)
+    img = obs.image if obs is not None and obs.image is not None else _open(path_or_img)   # no second decode of the photo
     obs = obs or detect(img)
     if obs is None:
         return None
@@ -282,16 +289,23 @@ def classify_generated(path_or_img, obs: FaceObs | None = None) -> tuple[float, 
     if feats is None:
         return None
     p = float(probe_p(feats, probe)[0])
+    return p, face_quality(img, obs)
+
+
+def face_quality(img, obs: FaceObs) -> float:
+    """How usable the face is, in [0, 1]: crop sharpness/exposure x face size x detector confidence. Needs no probe or
+    CLIP, so the face match can be weighted even when the generated-face check could not run."""
     import cv2
+    crop = face_crop(img, obs)
     q = image_quality(cv2.cvtColor(np.asarray(crop), cv2.COLOR_RGB2BGR)) * min(obs.rel_size / 0.25, 1.0) * min(obs.det_prob, 1.0)
-    return p, float(np.clip(q, 0, 1))
+    return float(np.clip(q, 0, 1))
 
 
-def analyze_face_image(path) -> tuple[list[Check], np.ndarray | None]:
-    """Checks + embedding for a still image. Empty checks if there is no face or no model."""
+def analyze_face_image(path) -> tuple[list[Check], np.ndarray | None, float]:
+    """Checks, embedding and face quality for a still image. Empty checks if there is no face or no model."""
     obs = detect(path)
     if obs is None:
-        return [], None
+        return [], None, 0.0
     res = classify_generated(path, obs)
     checks: list[Check] = []
     if res is not None:
@@ -300,7 +314,7 @@ def analyze_face_image(path) -> tuple[list[Check], np.ndarray | None]:
                             llr_contribution=llr_from_p(p),
                             model_version=f"{models.model_id('clip')}+probe@{(load_probe() or {}).get('version', '?')}",
                             detail={"faces_in_frame": obs.n_faces, "det_prob": obs.det_prob}))
-    return checks, embed(path)
+    return checks, embed(path, obs), (res[1] if res is not None else face_quality(obs.image, obs))
 
 
 # ---------------------------------------------------------------- video
@@ -333,12 +347,12 @@ def yaw_proxy(lm: np.ndarray) -> float:
     return float((nose[0] - (left_eye[0] + right_eye[0]) / 2) / eye_dist)
 
 
-def head_turn_direction(yaws: list[float], threshold: float = 0.25, mirrored: bool = False) -> int:
-    """+1 = user turned to THEIR right, -1 = to their left, 0 = no clear turn.
+def head_turn_direction(yaws: list[float], threshold: float = 0.25, mirrored: bool = False) -> int | None:
+    """+1 = user turned to THEIR right, -1 = to their left, 0 = no clear turn, None = too few frames with a face to tell.
     In an un-mirrored frame a turn to the user's left moves the nose toward image-right (positive yaw proxy),
     so the sign is flipped. Pass mirrored=True if the capture client records the mirrored selfie preview."""
     if len(yaws) < 3:
-        return 0
+        return None
     base = float(np.median(yaws[: max(len(yaws) // 4, 1)]))
     dev = [y - base for y in yaws]
     peak = max(dev, key=abs)
@@ -349,7 +363,9 @@ def head_turn_direction(yaws: list[float], threshold: float = 0.25, mirrored: bo
 
 
 def analyze_face_video(path, n_frames: int = 16, mirrored: bool = False):
-    """Return (checks, head_turn_sign, best_frame). Per-frame generated-face score, aggregated by mean/max."""
+    """Return (checks, head_turn_sign, best_face, best_face_quality). Per-frame generated-face score, aggregated by mean/max.
+    best_face is the FaceObs of the frame with the best face quality (used for the face match: embed(best.image, best)),
+    so it exists even without the probe."""
     frames, ts = sample_frames(path, n_frames)
     ps, qs, yaws, best, best_q = [], [], [], None, -1.0
     for f in frames:
@@ -358,13 +374,13 @@ def analyze_face_video(path, n_frames: int = 16, mirrored: bool = False):
             continue
         yaws.append(yaw_proxy(obs.landmarks))
         res = classify_generated(f, obs)
+        q = res[1] if res is not None else face_quality(f, obs)
+        if q > best_q:
+            best, best_q = obs, q
         if res is None:
             continue
-        p, q = res
-        ps.append(p)
+        ps.append(res[0])
         qs.append(q)
-        if q > best_q:
-            best, best_q = f, q
     checks: list[Check] = []
     if ps:
         # mean is robust; blend in max so a clearly synthetic stretch is not averaged away (PDF: mean/max of frames)
@@ -375,4 +391,4 @@ def analyze_face_video(path, n_frames: int = 16, mirrored: bool = False):
                             model_version=f"{models.model_id('clip')}+probe+framemean",
                             detail={"frames_scored": len(ps), "p_mean": float(np.mean(ps)),
                                     "p_max": float(np.max(ps)), "p_std": float(np.std(ps))}))
-    return checks, head_turn_direction(yaws, mirrored=mirrored), best
+    return checks, head_turn_direction(yaws, mirrored=mirrored), best, max(best_q, 0.0)

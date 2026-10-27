@@ -174,6 +174,31 @@ def auc_eer(y: np.ndarray, p: np.ndarray) -> tuple[float, float]:
     return float(roc_auc_score(y, p)), float((fpr[i] + 1 - tpr[i]) / 2)
 
 
+# --------------------------------------------------------------------------------------- linear heads (face, voice, tamper)
+def fit(X: np.ndarray, y: np.ndarray, w: np.ndarray, C: float):
+    """Weighted, standardised L2 logistic regression on the GPU (LBFGS). Returns (mean, std, coef, intercept).
+    Shared by colab/train_faces.py, colab/train_voice_multi.py and colab/tamper.py."""
+    import torch
+    dev = "cuda" if torch.cuda.is_available() else "cpu"
+    Xt = torch.from_numpy(X).to(dev); yt = torch.from_numpy(y).float().to(dev); wt = torch.from_numpy(w).float().to(dev)
+    mu = (Xt * wt[:, None]).sum(0) / wt.sum()
+    sd = (((Xt - mu) ** 2 * wt[:, None]).sum(0) / wt.sum()).sqrt() + 1e-6
+    Xs = (Xt - mu) / sd
+    W = torch.zeros(X.shape[1], device=dev, requires_grad=True)
+    b = torch.zeros(1, device=dev, requires_grad=True)
+    lam = 1.0 / (C * len(y))
+    opt = torch.optim.LBFGS([W, b], lr=1.0, max_iter=250, line_search_fn="strong_wolfe")
+
+    def closure():
+        opt.zero_grad()
+        z = Xs @ W + b
+        loss = (wt * torch.nn.functional.softplus(-(2 * yt - 1) * z)).mean() + lam * (W ** 2).sum()
+        loss.backward()
+        return loss
+    opt.step(closure)
+    return mu.cpu().numpy(), sd.cpu().numpy(), W.detach().cpu().numpy(), float(b.item())
+
+
 # --------------------------------------------------------------------------------------- packed clip storage
 def save_set(path: str | Path, clips: list[np.ndarray], labels: list[int], groups: list[str]) -> None:
     offs = np.cumsum([0] + [len(c) for c in clips]).astype(np.int64)

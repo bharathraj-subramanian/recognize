@@ -14,6 +14,8 @@ from typing import Literal
 
 import numpy as np
 
+from .fusion import MIN_QUALITY            # fusion ignores a modality below this
+from .quality import MIN_SPEECH_S          # the voice worker skips a recording with less speech
 from .uploads import LIMITS, MB, Upload, UploadError, save_upload
 
 Status = Literal["ok", "warn", "fail"]
@@ -24,8 +26,6 @@ MIN_VIDEO_SIDE_PX = 360
 MIN_FACE_REL_SIZE = 0.15     # face height / image height
 SHARPNESS_WARN = 60.0        # Laplacian variance
 DARK, BRIGHT = 60.0, 200.0   # mean grey level
-MIN_SPEECH_S = 2.0           # PDF 1.5: under 2 s of speech is insufficient
-MIN_QUALITY = 0.5            # fusion ignores a modality below this (idv.fusion.MIN_QUALITY)
 VIDEO_FRAMES = 6
 MIN_FACE_FRAME_FRACTION = 0.5
 

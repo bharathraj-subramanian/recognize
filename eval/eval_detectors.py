@@ -17,15 +17,10 @@ sys.path.insert(0, str(ROOT))
 
 import numpy as np  # noqa: E402
 
+from colab.voice_ft import auc_eer  # noqa: E402
+from eval.train_fuser import ece  # noqa: E402
+
 SAMPLES = ROOT / "data" / "eval_samples"
-
-
-def auc_eer(y: np.ndarray, p: np.ndarray) -> tuple[float, float]:
-    from sklearn.metrics import roc_auc_score, roc_curve
-    auc = roc_auc_score(y, p)
-    fpr, tpr, _ = roc_curve(y, p)
-    i = int(np.argmin(np.abs(fpr - (1 - tpr))))
-    return float(auc), float((fpr[i] + 1 - tpr[i]) / 2)
 
 
 def platt(p: np.ndarray, y: np.ndarray) -> tuple[float, float]:
@@ -38,11 +33,6 @@ def platt(p: np.ndarray, y: np.ndarray) -> tuple[float, float]:
 def apply_platt(p: np.ndarray, a: float, b: float) -> np.ndarray:
     z = np.log(np.clip(p, 1e-4, 1 - 1e-4) / (1 - np.clip(p, 1e-4, 1 - 1e-4)))
     return 1 / (1 + np.exp(-(a * z + b)))
-
-
-def ece(p, y, bins=10) -> float:
-    idx = np.clip((p * bins).astype(int), 0, bins - 1)
-    return float(sum(abs(p[idx == b].mean() - y[idx == b].mean()) * (idx == b).mean() for b in range(bins) if (idx == b).any()))
 
 
 def score_faces(sets: list[str]):
