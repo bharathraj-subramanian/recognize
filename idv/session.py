@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass
 
 EXPIRY_S = 30
+DIRECTIONS = ("left", "right", "up", "down")
 _KEY = os.environ.get("IDV_SECRET", "dev-only-secret-change-me").encode()
 
 _ONES = {"zero": 0, "oh": 0, "o": 0, "one": 1, "two": 2, "to": 2, "too": 2, "three": 3,
@@ -24,7 +25,7 @@ _ONES = {"zero": 0, "oh": 0, "o": 0, "one": 1, "two": 2, "to": 2, "too": 2, "thr
 class Challenge:
     session_id: str
     digits: str
-    head_direction: str  # "left" | "right"
+    head_direction: str  # one of DIRECTIONS, the person's own left / right
     issued_at: float
     token: str
 
@@ -38,7 +39,7 @@ def _sign(payload: dict) -> str:
 def issue_challenge(now: float | None = None) -> Challenge:
     now = time.time() if now is None else now
     digits = "".join(str(secrets.randbelow(10)) for _ in range(6))
-    direction = secrets.choice(["left", "right"])
+    direction = secrets.choice(DIRECTIONS)
     sid = secrets.token_hex(8)
     payload = {"sid": sid, "digits": digits, "dir": direction, "iat": now}
     return Challenge(sid, digits, direction, now, _sign(payload))

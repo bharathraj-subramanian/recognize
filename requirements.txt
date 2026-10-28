@@ -12,6 +12,7 @@ pytest
 # real models (each check degrades gracefully if missing)
 # pip install torch==2.6.0 torchvision==0.21.0 torchaudio --index-url https://download.pytorch.org/whl/cu124
 transformers>=5
+accelerate>=1.15  # loads models straight into GPU memory (about 1 GB less RAM per large model)
 safetensors
 soundfile
 faster-whisper

@@ -31,34 +31,45 @@ def check_digits(expected: str, transcript: str, asr_conf: float = 1.0) -> Check
                  model_version="whisper@asr")
 
 
-def check_head_turn(expected_direction: str, observed_yaw_sign: int | None) -> Check:
-    """observed_yaw_sign: +1 = turned right, -1 = turned left, 0 = no turn, None = too few frames with a face to tell
-    (passed=None: a dark or badly framed video is not evidence of a replay)."""
-    if observed_yaw_sign is None:
+def check_head_turn(expected_direction: str, observed: str | None) -> Check:
+    """observed: 'left' / 'right' / 'up' / 'down' / 'none' (face seen, no clear move), or None = too few frames with a face
+    to tell (passed=None: a dark or badly framed video is not evidence of a replay)."""
+    if observed is None:
         return Check(check_id="XMODAL.CHALLENGE.HEAD", modality="face_video+session", kind="consistency",
                      passed=None, expected=expected_direction, observed="face found in too few frames to tell",
-                     llr_contribution=0.0, quality=0.0, model_version="pose@1")
-    obs = {1: "right", -1: "left", 0: "none"}[observed_yaw_sign]
+                     llr_contribution=0.0, quality=0.0, model_version="pose@2")
+    obs = observed
     ok = obs == expected_direction
     return Check(check_id="XMODAL.CHALLENGE.HEAD", modality="face_video+session", kind="consistency",
                  passed=ok, expected=expected_direction, observed=obs,
-                 llr_contribution=-0.7 if ok else 3.0, quality=1.0, model_version="pose@1")
+                 llr_contribution=-0.7 if ok else 3.0, quality=1.0, model_version="pose@2")
 
 
-def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, kind: str = "face_arcface") -> Check:
-    """A mismatch on a poor face (quality < MIN_QUALITY) is 'could not tell': a tiny or blurry face scores low even for the
-    same person, so it must not fire R4 and skip the abstention that asks for a new selfie."""
+PORTRAIT_MARGIN = 0.10   # with a poor ID portrait, a score this close below the threshold is 'could not tell'
+
+
+def check_face_match(doc_emb, selfie_emb, quality: float = 1.0, kind: str = "face_arcface",
+                     portrait_quality: float = 1.0) -> Check:
+    """A mismatch on a poor selfie (quality < MIN_QUALITY) is 'could not tell': a tiny or blurry face scores low even for the
+    same person, so it must not fire R4 and skip the abstention that asks for a new selfie.
+    A poor ID portrait (small, printed, photographed) also pulls the same person below the threshold (0.21 and 0.30 measured
+    on one person's two cards, against 0.30-0.59 with clear portraits), but cannot be retaken: a score just below the
+    threshold is then 'could not tell', while a clearly different face (different people score near 0) still fails."""
     a, b = np.asarray(doc_emb, float), np.asarray(selfie_emb, float)
     cos = float(a @ b / ((np.linalg.norm(a) * np.linalg.norm(b)) or 1.0))
     thr = FACE_THRESHOLDS[kind][0]
     ok = cos >= thr
-    unsure = not ok and quality < MIN_QUALITY
+    poor_selfie = not ok and quality < MIN_QUALITY
+    poor_portrait = not ok and portrait_quality < MIN_QUALITY and cos >= thr - PORTRAIT_MARGIN
+    unsure = poor_selfie or poor_portrait
+    why = (f" (selfie quality {quality:.2f}: too poor to tell)" if poor_selfie
+           else f" (ID portrait quality {portrait_quality:.2f}: too poor to tell a score this close)" if poor_portrait else "")
     llr = 0.0 if unsure else float(np.clip((thr - cos) * 12.0, -3.0, 4.0))
     return Check(check_id="XMODAL.FACE_MATCH", modality="face+document", kind="consistency", passed=None if unsure else ok,
-                 expected=f">={thr:.2f}", observed=f"{cos:.2f}" + (f" (selfie quality {quality:.2f}: too poor to tell)" if unsure else ""),
+                 expected=f">={thr:.2f}", observed=f"{cos:.2f}" + why,
                  llr_contribution=llr, quality=quality,
                  model_version="arcface-r50" if kind == "face_arcface" else "facenet-vggface2",
-                 detail={"cosine": cos, "threshold": thr})
+                 detail={"cosine": cos, "threshold": thr, "selfie_quality": quality, "portrait_quality": portrait_quality})
 
 
 def check_duplicate(hits: list[tuple[str, float, str]]) -> Check:

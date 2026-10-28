@@ -193,6 +193,8 @@ def main():
     probe = {"version": "1", "clip": CLIP_ID, "clip_layers": list(layers), "forensic": bool(use_for), "C": C, "mean": r5(m[0]), "std": r5(m[1]),
              "coef": r5(m[2]), "intercept": float("%.6g" % m[3]), "sources": names}
     (OUT / "tamper_probe.json").write_text(json.dumps(probe, separators=(",", ":")))
+    lines.insert(0, "STATUS: NOT USED. At chance on identity documents (last line), so no worker runs it and the score has no slot "
+                    "for it. Document checks are signature and consistency checks only; visual tampering is not assessed.")
     (OUT / "tamper_metrics.txt").write_text("\n".join(lines) + "\n")
     print("saved", len(json.dumps(probe)), "bytes", flush=True)
 

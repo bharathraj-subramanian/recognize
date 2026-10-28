@@ -26,6 +26,9 @@ LIMITS = {  # kind -> (allowed extensions, max bytes, max seconds or None for im
 # Uploads are not live capture, so the 30 s nonce window cannot apply to the upload step (recording + uploading takes
 # longer). This window covers issue -> score. Controlled capture earns more trust than uploads (PDF 6.1); this earns less.
 CHALLENGE_WINDOW_S = 600.0
+# A clip recorded in the dashboard's live recorder must reach the server this soon after the challenge was issued
+# (camera permission, ~10 s of recording, sending): too short for anyone to fetch and re-edit a fake to the new code.
+LIVE_WINDOW_S = 120.0
 # session_id -> case_id of challenges already used: one challenge per case, so an answer recorded for one case cannot pass
 # another within the window. shortcut: per-process memory, lost on restart (the 10 min window bounds the gap); move to the
 # database when more than one process serves cases.
@@ -49,6 +52,20 @@ def _probe_seconds(path: Path) -> float:
         return float(json.loads(out)["format"]["duration"])
     except Exception:
         raise UploadError("Could not read this file as audio/video (corrupt or unsupported).")
+
+
+def remux_recording(data: bytes) -> bytes:
+    """A browser's MediaRecorder writes WebM without a duration or index, so ffprobe reports no length and OpenCV counts
+    no frames. Re-packing it with ffmpeg (no re-encoding) writes both. Returns the input unchanged if ffmpeg fails."""
+    with tempfile.TemporaryDirectory(prefix="idv_live_") as td:
+        src, dst = Path(td) / "in.webm", Path(td) / "out.webm"
+        src.write_bytes(data)
+        try:
+            subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(src), "-map", "0", "-c", "copy", str(dst)],
+                           capture_output=True, timeout=30, check=True)
+            return dst.read_bytes()
+        except Exception:
+            return data
 
 
 def save_upload(tmpdir: Path, kind: str, up: Upload) -> Path:
@@ -82,12 +99,17 @@ def save_upload(tmpdir: Path, kind: str, up: Upload) -> Path:
 def run_uploaded_case(*, selfie: Upload | None = None, document: Upload | None = None, video: Upload | None = None,
                       audio: Upload | None = None, mrz_text: str = "", name: str = "", doc_number: str = "",
                       challenge: session.Challenge | None = None, transcript: str = "", mirrored_video: bool = False,
-                      con=None) -> Case:
-    """Score a case from raw uploads. Temp files are deleted before returning, whatever happens."""
+                      con=None, live_received_at: float | None = None) -> Case:
+    """Score a case from raw uploads. Temp files are deleted before returning, whatever happens.
+    live_received_at: server time the live recorder's clip arrived (the video is then a live capture, not an upload)."""
     if not any((selfie, document, video, audio, mrz_text.strip())):
         raise UploadError("Add at least one piece of evidence.")
     if challenge is not None and session.verify_token(challenge.token, max_age=CHALLENGE_WINDOW_S) is None:
         raise UploadError(f"The challenge expired (valid {CHALLENGE_WINDOW_S / 60:.0f} min). Issue a new one.")
+    if live_received_at is not None and (challenge is None or video is None
+                                         or live_received_at - challenge.issued_at > LIVE_WINDOW_S):
+        raise UploadError(f"A live recording must answer a challenge issued at most {LIVE_WINDOW_S / 60:.0f} min before it "
+                          "was recorded. Issue a new challenge and record again.")
     if challenge is not None and challenge.session_id in _used_challenges:
         raise UploadError(f"This challenge was already used for case {_used_challenges[challenge.session_id]}. "
                           "Issue a new one and ask the person to record the new digits.")
@@ -99,6 +121,7 @@ def run_uploaded_case(*, selfie: Upload | None = None, document: Upload | None =
             claimed={k: v for k, v in (("name", name.strip()), ("doc_number", doc_number.strip())) if v},
             selfie_path=paths.get("selfie"), doc_image_path=paths.get("document"), video_path=paths.get("video"),
             audio_path=paths.get("audio"), mirrored_video=mirrored_video,
+            capture="live" if live_received_at is not None else "upload",
             mrz_lines=[l.strip() for l in mrz_text.splitlines() if l.strip()] or None, con=con)
         if challenge is not None:
             if transcript.strip():

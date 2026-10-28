@@ -1,0 +1,7 @@
+id,label,scenario,selfie,document,video,audio,name,doc_number,mrz,challenge
+Person A: selfie + Aadhaar,genuine,genuine,a_selfie.jpg,a_aadhaar.jpg,,,Person A,,,
+Person A: selfie video answering a challenge,genuine,genuine_live,,a_aadhaar.jpg,a_answer.mp4,,Person A,,,fresh
+AI portrait + A's Aadhaar,fraud,ai_generated,ai_portrait.png,a_aadhaar.jpg,,,Person A,,,
+B's selfie claiming A's ID,fraud,impostor,b_selfie.jpg,a_aadhaar.jpg,,,Person A,,,
+Old recording replayed,fraud,replay,a_selfie.jpg,a_aadhaar.jpg,,a_old_recording.m4a,Person A,,,fresh
+Typed passport MRZ with a wrong check digit,fraud,forged_mrz,a_selfie.jpg,,,,Person A,,P<IND...|T1234567<8IND...,

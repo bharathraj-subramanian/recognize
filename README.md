@@ -23,7 +23,22 @@ and UIDAI's public certificates (`idv/certs/uidai`) are in the repository.
 .venv\Scripts\python -m eval.train_fuser            # retrains eval/fuser.json, writes eval/reports/
 .venv\Scripts\python -m eval.seed_demo              # six demo scenarios into data/idv.db
 .venv\Scripts\python -m pytest tests
+.venv\Scripts\python -m scripts.add_reviewer <name>   # reviewer account; once one exists the dashboard asks for a login
+.venv\Scripts\python -m scripts.retention --days 30   # delete cases and their face/voice vectors older than 30 days
+.venv\Scripts\python -m eval.field_eval <manifest.csv>  # labelled real-file evaluation: false accepts / false rejects
 ```
+
+## Docker
+```
+set IDV_SECRET=<python -c "import secrets; print(secrets.token_hex(32))">
+docker compose up --build          # http://localhost:8501, GPU if the NVIDIA runtime is available
+docker build -t recognize-idv:cpu --build-arg TORCH_INDEX=https://download.pytorch.org/whl/cpu .   # CPU-only image
+```
+The image holds the app only: no database, no samples, no model weights. Weights are downloaded on first use into the
+`idv-cache` volume (the ArcFace weights are non-commercial, so they are not redistributed in the image; copy
+`w600k_r50.onnx` into the `idv-models` volume to skip that download). Cases and reviewer accounts live in `idv-data`.
+The port is published on 127.0.0.1 only: there is no TLS. Package versions are pinned in `docker/constraints.txt`.
+Add a reviewer inside the container with `docker compose exec dashboard python -m scripts.add_reviewer <name>`.
 
 ## One command for everything
 ```
@@ -46,6 +61,15 @@ Steps run in the order given and the first failure stops the run with a non-zero
 - **Metadata:** declared AI provenance (C2PA / generator tags), EXIF coherence.
 - **Cross-modal:** challenge digits and head turn, face match, duplicate identity (only when a name or ID number is claimed).
 Then rules R1-R9 set risk floors, the LLR fuser scores the rest, and fewer than two usable kinds of evidence abstains.
+
+Each case in the dashboard also shows **whether the evidence agrees** (a graph and table of every link: selfie and ID photo,
+claimed name and document, document integrity and validity, face and voice authenticity, live challenge, earlier cases, each
+marked consistent, conflict, inconclusive or not checked), the **document assurance** kept as three different statements
+(cryptographically verified by the UIDAI signature; consistency checks passed; checks failed; visual tampering is not
+assessed), the **challenge timeline** (requested against observed), and a **downloadable evidence report** (Markdown) with
+the score, every check, missing or inconclusive evidence, the recommended next step and the reviewer decisions. The
+**Attack lab** page shows the labelled field evaluation; the **Identity network** page links stored cases that share a face
+or voice, red when the claimed identities differ (a lead for the reviewer, not proof).
 Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.eval_detectors`.
 
 ## Robustness behaviour
@@ -59,6 +83,16 @@ Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.ev
   strong evidence just because it resembles the ID photo.
 - **Duplicates need a claimed identity:** without a name or ID number there is nothing to compare, so a person re-submitting
   their own photos is never flagged as a "synthetic identity", and no face vector is stored for such a case.
+- **Inconclusive AI-image scores:** a face score between 0.3 and 0.7, or from an input of quality below 0.5, counts neither
+  for nor against (the detector loses its cues on degraded copies: pooled AUC 0.84 clean, 0.63 degraded on held-out
+  generator families), and the explanation says the detector was inconclusive.
+- **Live capture:** the New case page can take the selfie with the browser's camera and record the spoken challenge digits with
+  the microphone. The head turn still needs an uploaded video. Every challenge is fresh, signed, valid 10 minutes, single use.
+- **Reviewer accounts:** `python -m scripts.add_reviewer <name>` stores a salted PBKDF2-SHA256 hash in `data/reviewers.json`
+  (git-ignored). Once an account exists the dashboard requires a login, slows down repeated failures, and records logins,
+  failed logins and every decision under the signed-in name in the audit log. Without accounts it warns that it is open.
+- **Retention:** `python -m scripts.retention --days N` (or `--case <id>` for one person's request) deletes case records and
+  their face and voice vectors; decisions and the audit log are kept, and the deletion is audited.
 - **Privacy:** uploads are deleted after scoring; the database keeps check verdicts, masked document numbers and embeddings for
   claimed identities only; nothing read from an ID card's text or QR (name, address, photo, full number) is stored.
 
@@ -121,7 +155,12 @@ Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.ev
   face-match and duplicate checks are real code.
 - The fuser is trained on **simulated composed cases**; its ECE/AUC validate the fusion plumbing only and are
   not evidence of real-world detection accuracy.
-- No live capture client; the challenge digits are checked against a transcript supplied by the caller.
+- Live capture covers the selfie photo and the voice answer; there is no in-browser video recorder yet, so the head-turn
+  challenge is answered with an uploaded video, which earns less trust than a live one.
+- **Document tampering is not assessed.** The one detector built for it is at chance on documents and is not used anywhere;
+  the score has no slot for it. Document checks are the UIDAI signature (proof) and consistency checks (not proof).
+- Security for a shared deployment is not finished: reviewer login is local (one role, no SSO), the database and its
+  embeddings are not encrypted at rest, and the dashboard must stay on localhost or behind a TLS proxy.
 
 ## Licence register (check before any commercial use)
 | Component | Licence note |

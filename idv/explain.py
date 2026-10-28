@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from .fusion import MIN_QUALITY
+from .fusion import MIN_QUALITY, UNSURE_P
 from .rules import RULES, rule_for, strong_detector_hits
 from .schema import Check, ExplanationLine
 
@@ -29,9 +29,6 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
     "VOICE.SPOOF.CLS": lambda c: (
         f"The voice shows synthetic-speech traces{_span_txt(c)}.",
         "The voice shows no synthetic-speech traces."),
-    "DOC.TAMPER.MAP": lambda c: (
-        "The document shows signs of local tampering.",
-        "No document tampering was localised."),
     "DOC.MRZ.INTEGRITY": lambda c: (
         "The machine-readable zone fails its ICAO 9303 check digits.",
         "The machine-readable zone passes all ICAO 9303 check digits."),
@@ -64,8 +61,8 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
         "The spoken digits did not match the challenge.",
         "The spoken digits matched the live challenge."),
     "XMODAL.CHALLENGE.HEAD": lambda c: (
-        "The head turn did not match the requested direction.",
-        "The head turn matched the requested direction."),
+        f"The head did not move as asked (asked {c.expected}, saw {c.observed}).",
+        f"The head moved as asked ({c.expected})."),
     "XMODAL.FACE_MATCH": lambda c: (
         "The selfie does not match the document portrait closely enough.",
         "The selfie matches the document portrait."),
@@ -96,6 +93,12 @@ def build_explanation(checks: list[Check], max_lines: int = 6) -> list[Explanati
         lines.append(ExplanationLine(text=text, cites=[c.check_id]))
         if len(lines) >= max_lines:
             break
+    for c in checks:   # said out loud: an inconclusive detector is neither evidence of AI generation nor reassurance
+        if c.detail.get("inconclusive") and c.p_synthetic is not None and len(lines) < max_lines:
+            why = (f"the input quality is too low (q={c.quality:.2f})" if c.quality < MIN_QUALITY
+                   else f"its score p={c.p_synthetic:.2f} is in the uncertain range {UNSURE_P[0]:.1f} to {UNSURE_P[1]:.1f}")
+            lines.append(ExplanationLine(text=f"The AI-image detector is inconclusive on this {'video' if 'VIDEO' in c.check_id else 'face'}: "
+                                              f"{why}, so it counts neither for nor against.", cites=[c.check_id]))
     return validate_explanation(lines, checks)
 
 

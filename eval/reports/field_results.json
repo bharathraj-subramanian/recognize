@@ -1,0 +1,841 @@
+{
+ "summary": {
+  "n": {
+   "fraud": 18,
+   "genuine": 6
+  },
+  "false_accept_rate": 0.3333333333333333,
+  "false_reject_rate": 0.0,
+  "fraud_rejected_rate": 0.5555555555555556,
+  "fraud_referred_rate": 0.1111111111111111,
+  "genuine_accepted_rate": 0.5,
+  "genuine_referred_rate": 0.5,
+  "scenarios": {
+   "fraud/ai_edited_photo": {
+    "rejected": 1
+   },
+   "fraud/ai_generated_labelled": {
+    "rejected": 2
+   },
+   "fraud/ai_generated_stripped": {
+    "rejected": 1,
+    "referred": 1
+   },
+   "fraud/ai_label_stripped": {
+    "accepted": 6,
+    "referred": 1
+   },
+   "fraud/impostor": {
+    "rejected": 3
+   },
+   "fraud/replay": {
+    "rejected": 1
+   },
+   "fraud/synthetic_identity": {
+    "rejected": 1
+   },
+   "fraud/synthetic_voice": {
+    "rejected": 1
+   },
+   "genuine/genuine": {
+    "accepted": 3,
+    "referred": 3
+   }
+  },
+  "checks": {
+   "DOC.FIELD.NAME_VS_CLAIM": {
+    "fraud_failed": 0,
+    "fraud_seen": 4,
+    "genuine_failed": 0,
+    "genuine_seen": 1,
+    "inconclusive": 18
+   },
+   "DOC.ID.NUMBER": {
+    "fraud_failed": 0,
+    "fraud_seen": 8,
+    "genuine_failed": 0,
+    "genuine_seen": 2,
+    "inconclusive": 0
+   },
+   "DOC.QR.SIGNATURE": {
+    "fraud_failed": 0,
+    "fraud_seen": 0,
+    "genuine_failed": 0,
+    "genuine_seen": 0,
+    "inconclusive": 3
+   },
+   "DOC.VALIDITY": {
+    "fraud_failed": 0,
+    "fraud_seen": 8,
+    "genuine_failed": 0,
+    "genuine_seen": 2,
+    "inconclusive": 0
+   },
+   "FACE.IMG.GENERATED": {
+    "fraud_failed": 0,
+    "fraud_seen": 0,
+    "genuine_failed": 0,
+    "genuine_seen": 0,
+    "inconclusive": 24
+   },
+   "META.EXIF.COHERENCE": {
+    "fraud_failed": 0,
+    "fraud_seen": 18,
+    "genuine_failed": 0,
+    "genuine_seen": 6,
+    "inconclusive": 0
+   },
+   "META.PROVENANCE.AI": {
+    "fraud_failed": 2,
+    "fraud_seen": 18,
+    "genuine_failed": 0,
+    "genuine_seen": 6,
+    "inconclusive": 0
+   },
+   "VOICE.SPOOF.CLS": {
+    "fraud_failed": 1,
+    "fraud_seen": 3,
+    "genuine_failed": 0,
+    "genuine_seen": 1,
+    "inconclusive": 0
+   },
+   "XMODAL.CHALLENGE.DIGITS": {
+    "fraud_failed": 1,
+    "fraud_seen": 1,
+    "genuine_failed": 0,
+    "genuine_seen": 0,
+    "inconclusive": 0
+   },
+   "XMODAL.DUPLICATE": {
+    "fraud_failed": 1,
+    "fraud_seen": 18,
+    "genuine_failed": 0,
+    "genuine_seen": 6,
+    "inconclusive": 0
+   },
+   "XMODAL.FACE_MATCH": {
+    "fraud_failed": 5,
+    "fraud_seen": 17,
+    "genuine_failed": 0,
+    "genuine_seen": 5,
+    "inconclusive": 1
+   }
+  },
+  "detector_auc": {
+   "FACE.IMG.GENERATED": {
+    "auc": 0.917,
+    "fakes": 12,
+    "others": 12,
+    "fake_p": [
+     0.39,
+     0.47,
+     0.4,
+     0.39,
+     0.4,
+     0.4,
+     0.48,
+     0.48,
+     0.51,
+     0.43,
+     0.37,
+     0.39
+    ],
+    "other_p": [
+     0.36,
+     0.36,
+     0.39,
+     0.39,
+     0.39,
+     0.36,
+     0.36,
+     0.35,
+     0.36,
+     0.36,
+     0.36,
+     0.36
+    ]
+   },
+   "VOICE.SPOOF.CLS": {
+    "auc": 1.0,
+    "fakes": 1,
+    "others": 3,
+    "fake_p": [
+     1.0
+    ],
+    "other_p": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "Person A: old photo + college ID",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "approve",
+   "risk": 22,
+   "rules": [],
+   "ms": 30631,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Person A: old photo + Aadhaar + voice memo",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "approve",
+   "risk": 18,
+   "rules": [],
+   "ms": 26062,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "VOICE.SPOOF.CLS": true,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.QR.SIGNATURE": null,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    },
+    "VOICE.SPOOF.CLS": {
+     "p": 0.002,
+     "q": 0.85,
+     "inconclusive": false
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Person B: photo + driving licence",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "review",
+   "risk": 32,
+   "rules": [],
+   "ms": 10622,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.389,
+     "q": 0.9,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Person B: photo + college ID",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "insufficient_evidence",
+   "risk": null,
+   "rules": [],
+   "ms": 16829,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": null,
+    "DOC.FIELD.NAME_VS_CLAIM": true,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.389,
+     "q": 0.9,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Person B: photo + licence without a claimed number",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "review",
+   "risk": 32,
+   "rules": [],
+   "ms": 10592,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.389,
+     "q": 0.9,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT portrait (label kept) + B's licence",
+   "label": "fraud",
+   "scenario": "ai_generated_labelled",
+   "band": "reject_recommended",
+   "risk": 100,
+   "rules": [
+    "R2"
+   ],
+   "ms": 10386,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": false,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.385,
+     "q": 0.98,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT image (label kept) + C's college ID",
+   "label": "fraud",
+   "scenario": "ai_generated_labelled",
+   "band": "reject_recommended",
+   "risk": 100,
+   "rules": [
+    "R2"
+   ],
+   "ms": 4986,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": false,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": true,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.472,
+     "q": 0.84,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT portrait resized + B's licence",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 24,
+   "rules": [],
+   "ms": 10507,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.4,
+     "q": 0.94,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT portrait compressed + B's licence",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 24,
+   "rules": [],
+   "ms": 10437,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.388,
+     "q": 0.98,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT portrait cropped + B's licence",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 24,
+   "rules": [],
+   "ms": 10373,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.399,
+     "q": 0.98,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT portrait screenshot + B's licence",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "review",
+   "risk": 32,
+   "rules": [],
+   "ms": 10295,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.397,
+     "q": 0.64,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT image resized + C's college ID",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 22,
+   "rules": [],
+   "ms": 4778,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": true,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.485,
+     "q": 0.95,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT image compressed + C's college ID",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 24,
+   "rules": [],
+   "ms": 4782,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": true,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.482,
+     "q": 0.83,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "ChatGPT image screenshot + C's college ID",
+   "label": "fraud",
+   "scenario": "ai_label_stripped",
+   "band": "approve",
+   "risk": 24,
+   "rules": [],
+   "ms": 4987,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": true,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.506,
+     "q": 0.65,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "AI portrait + A's Aadhaar",
+   "label": "fraud",
+   "scenario": "ai_generated_stripped",
+   "band": "reject_recommended",
+   "risk": 99,
+   "rules": [
+    "R4"
+   ],
+   "ms": 17554,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": false,
+    "DOC.QR.SIGNATURE": null,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.433,
+     "q": 0.7,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "AI cafe photo + A's college ID",
+   "label": "fraud",
+   "scenario": "ai_generated_stripped",
+   "band": "insufficient_evidence",
+   "risk": null,
+   "rules": [],
+   "ms": 19637,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.369,
+     "q": 0.37,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "AI-styled photo + B's licence",
+   "label": "fraud",
+   "scenario": "ai_edited_photo",
+   "band": "reject_recommended",
+   "risk": 100,
+   "rules": [
+    "R4"
+   ],
+   "ms": 10558,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": false,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.385,
+     "q": 1.0,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "A's photo claiming B's licence",
+   "label": "fraud",
+   "scenario": "impostor",
+   "band": "reject_recommended",
+   "risk": 87,
+   "rules": [
+    "R4"
+   ],
+   "ms": 10485,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": false,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Other person's photo + B's licence",
+   "label": "fraud",
+   "scenario": "impostor",
+   "band": "reject_recommended",
+   "risk": 98,
+   "rules": [
+    "R4"
+   ],
+   "ms": 10358,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": false,
+    "DOC.ID.NUMBER": true,
+    "DOC.VALIDITY": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.365,
+     "q": 0.88,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Unrelated person's photo + A's college ID",
+   "label": "fraud",
+   "scenario": "impostor",
+   "band": "reject_recommended",
+   "risk": 100,
+   "rules": [
+    "R4"
+   ],
+   "ms": 19203,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": false,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.351,
+     "q": 1.0,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Text-to-speech voice + A's photo and ID",
+   "label": "fraud",
+   "scenario": "synthetic_voice",
+   "band": "reject_recommended",
+   "risk": 99,
+   "rules": [
+    "R8"
+   ],
+   "ms": 20335,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "VOICE.SPOOF.CLS": false,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    },
+    "VOICE.SPOOF.CLS": {
+     "p": 0.999,
+     "q": 1.0,
+     "inconclusive": false
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Old recording replayed to a fresh challenge",
+   "label": "fraud",
+   "scenario": "replay",
+   "band": "reject_recommended",
+   "risk": 97,
+   "rules": [
+    "R3"
+   ],
+   "ms": 11832,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "VOICE.SPOOF.CLS": true,
+    "XMODAL.CHALLENGE.DIGITS": false,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.QR.SIGNATURE": null,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    },
+    "VOICE.SPOOF.CLS": {
+     "p": 0.002,
+     "q": 0.85,
+     "inconclusive": false
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Person A enrols (for the next case)",
+   "label": "genuine",
+   "scenario": "genuine",
+   "band": "approve",
+   "risk": 22,
+   "rules": [],
+   "ms": 10748,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.FACE_MATCH": true,
+    "DOC.FIELD.NAME_VS_CLAIM": null,
+    "XMODAL.DUPLICATE": true
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    }
+   },
+   "errors": []
+  },
+  {
+   "id": "Same face under a second name",
+   "label": "fraud",
+   "scenario": "synthetic_identity",
+   "band": "reject_recommended",
+   "risk": 100,
+   "rules": [
+    "R5"
+   ],
+   "ms": 1137,
+   "checks": {
+    "FACE.IMG.GENERATED": null,
+    "VOICE.SPOOF.CLS": true,
+    "META.PROVENANCE.AI": true,
+    "META.EXIF.COHERENCE": true,
+    "XMODAL.DUPLICATE": false
+   },
+   "detectors": {
+    "FACE.IMG.GENERATED": {
+     "p": 0.357,
+     "q": 0.56,
+     "inconclusive": true
+    },
+    "VOICE.SPOOF.CLS": {
+     "p": 0.002,
+     "q": 0.85,
+     "inconclusive": false
+    }
+   },
+   "errors": []
+  }
+ ]
+}

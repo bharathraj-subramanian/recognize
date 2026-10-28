@@ -1,0 +1,57 @@
+Field evaluation on real files: 6 genuine and 18 fraud cases (small: read as counts, not rates).
+FALSE ACCEPT (fraud approved): 33%   fraud rejected 56%, sent to a person 11%
+FALSE REJECT (genuine rejected): 0%   genuine approved 50%, sent to a person 50%
+
+By scenario (accepted / referred / rejected):
+  fraud/ai_edited_photo              0 / 0 / 1
+  fraud/ai_generated_labelled        0 / 0 / 2
+  fraud/ai_generated_stripped        0 / 1 / 1
+  fraud/ai_label_stripped            6 / 1 / 0
+  fraud/impostor                     0 / 0 / 3
+  fraud/replay                       0 / 0 / 1
+  fraud/synthetic_identity           0 / 0 / 1
+  fraud/synthetic_voice              0 / 0 / 1
+  genuine/genuine                    3 / 3 / 0
+
+Each check on its own (failed on fraud cases = caught; failed on genuine = false alarm; inconclusive = no verdict):
+  DOC.FIELD.NAME_VS_CLAIM    caught 0/4   false alarms 0/1   inconclusive 18
+  DOC.ID.NUMBER              caught 0/8   false alarms 0/2   inconclusive 0
+  DOC.QR.SIGNATURE           caught 0/0   false alarms 0/0   inconclusive 3
+  DOC.VALIDITY               caught 0/8   false alarms 0/2   inconclusive 0
+  FACE.IMG.GENERATED         caught 0/0   false alarms 0/0   inconclusive 24
+  META.EXIF.COHERENCE        caught 0/18   false alarms 0/6   inconclusive 0
+  META.PROVENANCE.AI         caught 2/18   false alarms 0/6   inconclusive 0
+  VOICE.SPOOF.CLS            caught 1/3   false alarms 0/1   inconclusive 0
+  XMODAL.CHALLENGE.DIGITS    caught 1/1   false alarms 0/0   inconclusive 0
+  XMODAL.DUPLICATE           caught 1/18   false alarms 0/6   inconclusive 0
+  XMODAL.FACE_MATCH          caught 5/17   false alarms 0/5   inconclusive 1
+
+Does each detector rank this set's fakes above everything else (AUC 1.0 = always, 0.5 = chance)?
+  FACE.IMG.GENERATED         AUC 0.92 on 12 fakes vs 12 others; fakes p 0.37-0.51, others p 0.35-0.39
+  VOICE.SPOOF.CLS            AUC 1.00 on 1 fakes vs 3 others; fakes p 1.00-1.00, others p 0.00-0.00
+
+Cases:
+  Person A: old photo + college ID               genuine  genuine                -> approve                risk 22  rules -  30.6 s
+  Person A: old photo + Aadhaar + voice memo     genuine  genuine                -> approve                risk 18  rules -  26.1 s
+  Person B: photo + driving licence              genuine  genuine                -> review                 risk 32  rules -  10.6 s
+  Person B: photo + college ID                   genuine  genuine                -> insufficient_evidence  risk None  rules -  16.8 s
+  Person B: photo + licence without a claimed number genuine  genuine                -> review                 risk 32  rules -  10.6 s
+  ChatGPT portrait (label kept) + B's licence    fraud    ai_generated_labelled  -> reject_recommended     risk 100  rules R2  10.4 s
+  ChatGPT image (label kept) + C's college ID    fraud    ai_generated_labelled  -> reject_recommended     risk 100  rules R2  5.0 s
+  ChatGPT portrait resized + B's licence         fraud    ai_label_stripped      -> approve                risk 24  rules -  10.5 s
+  ChatGPT portrait compressed + B's licence      fraud    ai_label_stripped      -> approve                risk 24  rules -  10.4 s
+  ChatGPT portrait cropped + B's licence         fraud    ai_label_stripped      -> approve                risk 24  rules -  10.4 s
+  ChatGPT portrait screenshot + B's licence      fraud    ai_label_stripped      -> review                 risk 32  rules -  10.3 s
+  ChatGPT image resized + C's college ID         fraud    ai_label_stripped      -> approve                risk 22  rules -  4.8 s
+  ChatGPT image compressed + C's college ID      fraud    ai_label_stripped      -> approve                risk 24  rules -  4.8 s
+  ChatGPT image screenshot + C's college ID      fraud    ai_label_stripped      -> approve                risk 24  rules -  5.0 s
+  AI portrait + A's Aadhaar                      fraud    ai_generated_stripped  -> reject_recommended     risk 99  rules R4  17.6 s
+  AI cafe photo + A's college ID                 fraud    ai_generated_stripped  -> insufficient_evidence  risk None  rules -  19.6 s
+  AI-styled photo + B's licence                  fraud    ai_edited_photo        -> reject_recommended     risk 100  rules R4  10.6 s
+  A's photo claiming B's licence                 fraud    impostor               -> reject_recommended     risk 87  rules R4  10.5 s
+  Other person's photo + B's licence             fraud    impostor               -> reject_recommended     risk 98  rules R4  10.4 s
+  Unrelated person's photo + A's college ID      fraud    impostor               -> reject_recommended     risk 100  rules R4  19.2 s
+  Text-to-speech voice + A's photo and ID        fraud    synthetic_voice        -> reject_recommended     risk 99  rules R8  20.3 s
+  Old recording replayed to a fresh challenge    fraud    replay                 -> reject_recommended     risk 97  rules R3  11.8 s
+  Person A enrols (for the next case)            genuine  genuine                -> approve                risk 22  rules -  10.7 s
+  Same face under a second name                  fraud    synthetic_identity     -> reject_recommended     risk 100  rules R5  1.1 s

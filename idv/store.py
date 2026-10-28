@@ -73,6 +73,18 @@ def add_decision(con, case_id: str, verdict: str, reason_code: str, note: str, r
     audit(con, reviewer, f"decision:{verdict}", case_id, reason_code)
 
 
+def delete_cases(con, case_ids: list[str], actor: str) -> int:
+    """Delete case records and their embeddings; decisions and the audit log stay (no biometrics in them). Returns the count."""
+    ids = sorted(set(case_ids))
+    for cid in ids:
+        con.execute("DELETE FROM embeddings WHERE case_id=?", (cid,))
+    n = sum(con.execute("DELETE FROM cases WHERE case_id=?", (cid,)).rowcount for cid in ids)
+    con.commit()
+    if n:
+        audit(con, actor, "data_deleted", "", json.dumps({"cases": ids}))
+    return n
+
+
 def add_embedding(con, case_id: str, kind: str, identity: str, vec) -> None:
     v = np.asarray(vec, dtype=np.float32)
     v = v / (np.linalg.norm(v) or 1.0)

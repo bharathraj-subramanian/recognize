@@ -42,9 +42,9 @@ def test_spoken_digits_unsure_only_when_nothing_heard_or_low_confidence():
 
 
 def test_head_turn_with_too_few_face_frames_is_unsure():
-    c = check_head_turn("left", face.head_turn_direction([0.0, 0.1]))
+    c = check_head_turn("left", face.head_move([0.0, 0.1]))
     assert c.passed is None and c.llr_contribution == 0.0 and _rules([c]) == []
-    assert check_head_turn("left", 0).passed is False                        # face seen, no turn: still a failure
+    assert check_head_turn("left", "none").passed is False                   # face seen, no move: still a failure
 
 
 def test_identity_is_normalised_and_a_number_added_later_is_the_same_person():
@@ -72,6 +72,7 @@ def test_rows_stored_before_identity_key_still_compare():
 
 def _no_other_workers(monkeypatch, emb):
     monkeypatch.setattr(face, "embed", lambda *a: emb)
+    monkeypatch.setattr(face, "embed_with_quality", lambda p: (emb, 1.0))
     monkeypatch.setattr(face, "embed_kind", lambda: "face_arcface")
     monkeypatch.setattr(idcard, "analyze_card", lambda *a, **k: [])
     monkeypatch.setattr("idv.pipeline.analyze_metadata", lambda p: [])
@@ -101,6 +102,16 @@ def test_mismatch_on_a_poor_face_is_unsure_and_fires_no_rule():
     poor = check_face_match(a, b, quality=0.3)
     assert poor.passed is None and poor.llr_contribution == 0.0 and _rules([poor]) == []
     assert check_face_match(a, b, quality=0.9).passed is False               # a good selfie that does not match still fails
+
+
+def test_a_poor_id_portrait_makes_only_a_near_miss_unsure():
+    from idv.workers.consistency import check_face_match
+    near = np.r_[1.0, 0.0], np.r_[0.21, (1 - 0.21 ** 2) ** 0.5]               # cosine 0.21: one person's selfie vs a small card photo
+    far = np.r_[1.0, 0.0], np.r_[0.05, (1 - 0.05 ** 2) ** 0.5]                 # cosine 0.05: a different person
+    assert check_face_match(*near, quality=0.9, portrait_quality=0.26).passed is None
+    assert _rules([check_face_match(*near, quality=0.9, portrait_quality=0.26)]) == []
+    assert check_face_match(*far, quality=0.9, portrait_quality=0.26).passed is False   # a clear mismatch still fires R4
+    assert check_face_match(*near, quality=0.9, portrait_quality=0.9).passed is False   # a clear portrait: a near miss fails
 
 
 def test_a_correct_answer_with_extra_words_or_another_script_passes():

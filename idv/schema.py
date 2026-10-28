@@ -50,6 +50,7 @@ class Case(BaseModel):
     claimed: dict[str, Any] = Field(default_factory=dict)
     worker_errors: dict[str, str] = Field(default_factory=dict)  # modalities that were absent because a worker failed
     created_at: float = 0.0
+    capture: str = "upload"   # "live": the video came from the dashboard's live recorder
 
     def check(self, check_id: str) -> Optional[Check]:
         return next((c for c in self.checks if c.check_id == check_id), None)

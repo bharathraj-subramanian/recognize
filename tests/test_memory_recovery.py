@@ -40,7 +40,7 @@ def test_worker_gpu_oom_is_retried_once(monkeypatch, tmp_path):
         if len(calls) == 1:
             raise RuntimeError("CUDA error: out of memory")
         return [1.0, 0.0]
-    monkeypatch.setattr(face, "embed", embed)
+    monkeypatch.setattr(face, "embed_with_quality", lambda p: (embed(p), 1.0))   # the ID portrait goes through here
     case = run_case(doc_image_path=str(tmp_path / "missing.jpg"), selfie_embedding=[1.0, 0.0])
     assert "doc_portrait" not in case.worker_errors
     assert any(c.check_id == "XMODAL.FACE_MATCH" for c in case.checks)
@@ -56,7 +56,7 @@ def test_repeated_gpu_failure_falls_back_to_cpu(monkeypatch, tmp_path):
         if models.device() != "cpu":
             raise RuntimeError("CUDA error: CUBLAS_STATUS_EXECUTION_FAILED when calling cublasLtMatmul")
         return [1.0, 0.0]
-    monkeypatch.setattr(face, "embed", embed)
+    monkeypatch.setattr(face, "embed_with_quality", lambda p: (embed(p), 1.0))   # the ID portrait goes through here
     monkeypatch.setattr(models, "device", lambda: models.os.environ.get("IDV_DEVICE") or "cuda")
     case = run_case(doc_image_path=str(tmp_path / "missing.jpg"), selfie_embedding=[1.0, 0.0])
     assert calls == ["cuda", "cuda", "cpu"] and "doc_portrait" not in case.worker_errors
@@ -70,6 +70,6 @@ def test_ram_shortage_retries_but_never_moves_to_the_cpu(monkeypatch, tmp_path):
 
     def embed(_):
         raise OSError("The paging file is too small for this operation to complete. (os error 1455)")
-    monkeypatch.setattr(face, "embed", embed)
+    monkeypatch.setattr(face, "embed_with_quality", lambda p: (embed(p), 1.0))   # the ID portrait goes through here
     case = run_case(doc_image_path=str(tmp_path / "missing.jpg"), selfie_embedding=[1.0, 0.0])
     assert moved == [] and "paging file" in case.worker_errors["doc_portrait"]   # reported, process left on the GPU

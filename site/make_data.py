@@ -30,7 +30,7 @@ vprobe = json.loads((ROOT / "eval" / "voice_probe.json").read_text())
 lim = {k: {"types": sorted(e.lstrip(".") for e in v[0]), "mb": v[1] // uploads.MB, "seconds": v[2]} for k, v in uploads.LIMITS.items()}
 save("params", {
     "limits": lim,
-    "challenge": {"digits": 6, "directions": ["left", "right"], "live_seconds": session.EXPIRY_S, "upload_window_s": uploads.CHALLENGE_WINDOW_S,
+    "challenge": {"digits": 6, "directions": list(session.DIRECTIONS), "live_seconds": session.EXPIRY_S, "upload_window_s": uploads.CHALLENGE_WINDOW_S,
                   "min_asr_conf": consistency.MIN_ASR_CONF},
     "validation": {"min_side_px": validation.MIN_SIDE_PX, "min_video_side_px": validation.MIN_VIDEO_SIDE_PX,
                    "min_face_height": validation.MIN_FACE_REL_SIZE, "sharpness_warn": validation.SHARPNESS_WARN,

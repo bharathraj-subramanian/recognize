@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from .. import models
-from ..fusion import llr_from_p
+from ..fusion import detector_evidence
 from ..quality import image_quality
 from ..schema import Check
 
@@ -198,6 +198,14 @@ def embed(path_or_img, obs: FaceObs | None = None) -> np.ndarray | None:
     return e / (np.linalg.norm(e) or 1.0)
 
 
+def embed_with_quality(path_or_img) -> tuple[np.ndarray | None, float]:
+    """Embedding and face quality of the largest face (for an ID portrait, whose quality gates the face match)."""
+    obs = detect(path_or_img)
+    if obs is None:
+        return None, 0.0
+    return embed(path_or_img, obs), face_quality(obs.image, obs)
+
+
 def face_crop(img, obs: FaceObs, margin: float = 0.35):
     """Square crop around the face with context. Shared by training and inference so they cannot drift."""
     img = obs.image if obs.image is not None else img   # box is in the upright image's coordinates
@@ -310,10 +318,11 @@ def analyze_face_image(path) -> tuple[list[Check], np.ndarray | None, float]:
     checks: list[Check] = []
     if res is not None:
         p, q = res
+        llr, unsure = detector_evidence(p, q)
         checks.append(Check(check_id="FACE.IMG.GENERATED", modality="face", kind="artifact", p_synthetic=p, quality=q,
-                            llr_contribution=llr_from_p(p),
+                            llr_contribution=llr,
                             model_version=f"{models.model_id('clip')}+probe@{(load_probe() or {}).get('version', '?')}",
-                            detail={"faces_in_frame": obs.n_faces, "det_prob": obs.det_prob}))
+                            detail={"faces_in_frame": obs.n_faces, "det_prob": obs.det_prob, "inconclusive": unsure}))
     return checks, embed(path, obs), (res[1] if res is not None else face_quality(obs.image, obs))
 
 
@@ -347,32 +356,46 @@ def yaw_proxy(lm: np.ndarray) -> float:
     return float((nose[0] - (left_eye[0] + right_eye[0]) / 2) / eye_dist)
 
 
-def head_turn_direction(yaws: list[float], threshold: float = 0.25, mirrored: bool = False) -> int | None:
-    """+1 = user turned to THEIR right, -1 = to their left, 0 = no clear turn, None = too few frames with a face to tell.
-    In an un-mirrored frame a turn to the user's left moves the nose toward image-right (positive yaw proxy),
-    so the sign is flipped. Pass mirrored=True if the capture client records the mirrored selfie preview."""
+def pitch_proxy(lm: np.ndarray) -> float:
+    """Where the nose sits between the eye line (0) and the mouth line (1); about 0.5 frontal. The nose tip stands out
+    from the face, so looking up moves it toward the eyes (smaller) and looking down toward the mouth (larger).
+    A coarse proxy, not a calibrated pose angle."""
+    eyes_y, nose_y, mouth_y = (lm[0][1] + lm[1][1]) / 2, lm[2][1], (lm[3][1] + lm[4][1]) / 2
+    return float((nose_y - eyes_y) / max(mouth_y - eyes_y, 1e-6))
+
+
+YAW_MOVE, PITCH_MOVE = 0.25, 0.12   # shortcut: PITCH_MOVE is set from face geometry, not measured; tune on real recordings
+
+
+def head_move(yaws: list[float], pitches: list[float] | None = None, mirrored: bool = False) -> str | None:
+    """The clearest head movement from the first frames' pose: 'left' / 'right' (the user's own), 'up', 'down', 'none'
+    (face seen, no clear move), or None (too few frames with a face to tell). In an un-mirrored frame a turn to the
+    user's left moves the nose toward image-right. Pass mirrored=True if the client recorded the mirrored preview."""
     if len(yaws) < 3:
         return None
-    base = float(np.median(yaws[: max(len(yaws) // 4, 1)]))
-    dev = [y - base for y in yaws]
-    peak = max(dev, key=abs)
-    if abs(peak) < threshold:
-        return 0
-    sign = -1 if peak > 0 else 1   # image-right nose shift => user's left
-    return -sign if mirrored else sign
+    base = lambda xs: float(np.median(xs[: max(len(xs) // 4, 1)]))
+    dy = max((y - base(yaws) for y in yaws), key=abs)
+    dp = max((p - base(pitches) for p in pitches), key=abs) if pitches and len(pitches) == len(yaws) else 0.0
+    if abs(dy) < YAW_MOVE and abs(dp) < PITCH_MOVE:
+        return "none"
+    if abs(dy) / YAW_MOVE >= abs(dp) / PITCH_MOVE:   # the larger move, each measured against its own threshold
+        left = dy > 0                                  # image-right nose shift => the user's left
+        return ("right" if left else "left") if mirrored else ("left" if left else "right")
+    return "up" if dp < 0 else "down"
 
 
 def analyze_face_video(path, n_frames: int = 16, mirrored: bool = False):
-    """Return (checks, head_turn_sign, best_face, best_face_quality). Per-frame generated-face score, aggregated by mean/max.
+    """Return (checks, head_move, best_face, best_face_quality). Per-frame generated-face score, aggregated by mean/max.
     best_face is the FaceObs of the frame with the best face quality (used for the face match: embed(best.image, best)),
     so it exists even without the probe."""
     frames, ts = sample_frames(path, n_frames)
-    ps, qs, yaws, best, best_q = [], [], [], None, -1.0
+    ps, qs, yaws, pitches, best, best_q = [], [], [], [], None, -1.0
     for f in frames:
         obs = detect(f)
         if obs is None:
             continue
         yaws.append(yaw_proxy(obs.landmarks))
+        pitches.append(pitch_proxy(obs.landmarks))
         res = classify_generated(f, obs)
         q = res[1] if res is not None else face_quality(f, obs)
         if q > best_q:
@@ -385,10 +408,11 @@ def analyze_face_video(path, n_frames: int = 16, mirrored: bool = False):
     if ps:
         # mean is robust; blend in max so a clearly synthetic stretch is not averaged away (PDF: mean/max of frames)
         agg = 0.7 * float(np.mean(ps)) + 0.3 * float(np.max(ps))
+        q = float(np.mean(qs)) * min(len(ps) / max(n_frames, 1) * 1.5, 1.0)
+        llr, unsure = detector_evidence(agg, q)
         checks.append(Check(check_id="FACE.VIDEO.TEMPORAL", modality="face_video", kind="artifact", p_synthetic=agg,
-                            quality=float(np.mean(qs)) * min(len(ps) / max(n_frames, 1) * 1.5, 1.0),
-                            llr_contribution=llr_from_p(agg),
+                            quality=q, llr_contribution=llr,
                             model_version=f"{models.model_id('clip')}+probe+framemean",
                             detail={"frames_scored": len(ps), "p_mean": float(np.mean(ps)),
-                                    "p_max": float(np.max(ps)), "p_std": float(np.std(ps))}))
-    return checks, head_turn_direction(yaws, mirrored=mirrored), best, max(best_q, 0.0)
+                                    "p_max": float(np.max(ps)), "p_std": float(np.std(ps)), "inconclusive": unsure}))
+    return checks, head_move(yaws, pitches, mirrored=mirrored), best, max(best_q, 0.0)

@@ -119,7 +119,7 @@ def is_gpu_error(e: BaseException) -> bool:
 def use_cpu() -> None:
     """Last resort after GPU failures: this process runs on the CPU from now on (slower, but every check still runs)."""
     os.environ["IDV_DEVICE"] = "cpu"
-    for key in ("clip", "voice_cls", "face_stack", "speaker"):
+    for key in ("clip", "voice_cls", "face_stack", "speaker", "whisper", "ocr"):
         _cache.pop(key, None)       # reloaded from the local cache on the CPU when next needed
     errors["device"] = "GPU ran out of memory; switched to CPU for this server process"
     free_gpu_cache()
@@ -140,6 +140,18 @@ def _half_dtype():
     return torch.float16 if use_half() else None
 
 
+def _pretrained(cls, mid: str, half: bool = True):
+    """from_pretrained onto the run device. On the GPU the weights stream straight into VRAM (accelerate's device_map):
+    loading them into RAM first and copying left about 1 GB of RAM behind per large model (measured on the 8 GB laptop:
+    CLIP 1.54 -> 0.65 GB, the voice classifier 1.05 -> 0.63 GB). half=False keeps fp32 (a threshold measured in fp32)."""
+    import importlib.util
+    kw = {"dtype": _half_dtype() if half else None}
+    if device() == "cuda" and importlib.util.find_spec("accelerate"):
+        kw["device_map"] = "cuda"
+    m = cls.from_pretrained(mid, **kw).to(device()).eval()   # .to is a no-op when device_map already placed it
+    return m.half() if half and use_half() else m
+
+
 def hf_classifier(key: str):
     """(model, processor_or_feature_extractor, real_index_set) for an HF classification checkpoint."""
     def go():
@@ -148,9 +160,7 @@ def hf_classifier(key: str):
                                  AutoModelForImageClassification)
         mid = model_id(key)
         auto = AutoModelForAudioClassification if key.startswith("voice") else AutoModelForImageClassification
-        m = auto.from_pretrained(mid, dtype=_half_dtype()).to(device()).eval()
-        if use_half():
-            m = m.half()
+        m = _pretrained(auto, mid)
         fe = (AutoFeatureExtractor if key.startswith("voice") else AutoImageProcessor).from_pretrained(mid)
         real = {int(i) for i, n in m.config.id2label.items() if str(n).lower() in REAL_NAMES}
         if not real:
@@ -164,10 +174,7 @@ def clip_vision():
     def go():
         from transformers import CLIPImageProcessor, CLIPVisionModel
         mid = model_id("clip")
-        m = CLIPVisionModel.from_pretrained(mid, dtype=_half_dtype()).to(device()).eval()
-        if use_half():
-            m = m.half()
-        return m, CLIPImageProcessor.from_pretrained(mid)
+        return _pretrained(CLIPVisionModel, mid), CLIPImageProcessor.from_pretrained(mid)
     return _load("clip", go)
 
 
@@ -197,20 +204,34 @@ def arcface():
 
 
 def ocr():
-    """EasyOCR English reader on the CPU (keeps the small GPU free); models live in ~/.EasyOCR (~94 MB, fetched once if absent)."""
+    """EasyOCR English reader, on the GPU when there is one (~0.1 GB of VRAM; on the CPU it competed for the laptop's RAM
+    and crashed there under memory pressure). Models live in ~/.EasyOCR (~94 MB, fetched once if absent)."""
     def go():
         import easyocr
-        return easyocr.Reader(["en"], gpu=False, verbose=False)
+        return easyocr.Reader(["en"], gpu=device() == "cuda", verbose=False)
     return _load("ocr", go)
 
 
 def whisper():
     def go():
+        # On the GPU when there is one: on the CPU it held about 1.2 GB of the laptop's RAM. CTranslate2 needs cuBLAS and
+        # cuDNN, which the CUDA build of torch already ships; on Windows its folder is added to the DLL search path.
+        # IDV_ASR_DEVICE=cpu|cuda overrides; a GPU that fails to start falls back to the CPU.
+        want = os.environ.get("IDV_ASR_DEVICE", "").lower() or device()
+        if want == "cuda":
+            try:
+                import torch
+                # torch must load its cuDNN first, before the DLL search path changes: otherwise torch's next convolution
+                # (EasyOCR, MTCNN) exits the process with "Could not load symbol cudnnGetLibConfig" (Windows, torch 2.6 cu124)
+                torch.nn.functional.conv2d(torch.zeros(1, 1, 3, 3, device="cuda"), torch.zeros(1, 1, 1, 1, device="cuda"))
+                if os.name == "nt":
+                    os.add_dll_directory(str(Path(torch.__file__).parent / "lib"))
+                from faster_whisper import WhisperModel   # only now: importing it loads CTranslate2's cuDNN
+                return WhisperModel(model_id("asr"), device="cuda", compute_type="float16")
+            except Exception as e:
+                errors["whisper_gpu"] = f"{type(e).__name__}: {e}"[:300]
         from faster_whisper import WhisperModel
-        # GPU on Linux (Colab ships the CUDA libraries CTranslate2 needs); CPU int8 on Windows, where CUDA needs extra
-        # cuBLAS/cuDNN DLLs. IDV_ASR_DEVICE=cpu|cuda overrides.
-        want = os.environ.get("IDV_ASR_DEVICE", "").lower() or ("cuda" if device() == "cuda" and os.name != "nt" else "cpu")
-        return WhisperModel(model_id("asr"), device=want, compute_type="float16" if want == "cuda" else "int8")
+        return WhisperModel(model_id("asr"), device="cpu", compute_type="int8")
     return _load("whisper", go)
 
 
@@ -218,7 +239,8 @@ def speaker_model():
     def go():
         from transformers import AutoFeatureExtractor, WavLMForXVector
         mid = model_id("speaker")
-        return WavLMForXVector.from_pretrained(mid).to(device()).eval(), AutoFeatureExtractor.from_pretrained(mid)
+        # fp32: the 0.86 same-voice threshold was measured with fp32 embeddings
+        return _pretrained(WavLMForXVector, mid, half=False), AutoFeatureExtractor.from_pretrained(mid)
     return _load("speaker", go)
 
 

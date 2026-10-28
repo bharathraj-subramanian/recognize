@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import numpy as np
 
-from idv.fusion import llr_from_p
+from idv.fusion import detector_evidence
 from idv.schema import Check
 
 ARTIFACT = {  # check_id -> modality
     "FACE.IMG.GENERATED": "face", "FACE.VIDEO.TEMPORAL": "face_video",
-    "VOICE.SPOOF.CLS": "voice", "DOC.TAMPER.MAP": "document",
+    "VOICE.SPOOF.CLS": "voice",
 }
 CONSISTENCY = {  # check_id -> (modality, attack LLR, genuine LLR)
     "DOC.MRZ.INTEGRITY": ("document", 5.0, -1.5),
@@ -27,7 +27,6 @@ FAKES = {  # one dominant signal per attack, so evidence is not collinear (PDF 6
     "genuine": set(),
     "fake_face": {"FACE.IMG.GENERATED", "FACE.VIDEO.TEMPORAL"},
     "fake_voice": {"VOICE.SPOOF.CLS"},
-    "fake_doc": {"DOC.TAMPER.MAP"},
     "forged_mrz": {"DOC.MRZ.INTEGRITY"},
     "face_mismatch": {"XMODAL.FACE_MATCH"},
     "replay": {"XMODAL.CHALLENGE.DIGITS"},
@@ -40,8 +39,10 @@ SCENARIOS = list(FAKES)
 
 # Detector separability d' = sqrt(2) * Phi^-1(AUC) from MEASURED AUCs (see PROGRESS.md), so the simulated fuser data does not
 # assume better detectors than we have. FACE.IMG.GENERATED: pooled leave-one-generator-out AUC 0.84 (eval/reports).
-# VOICE.SPOOF.CLS: out-of-domain AUC 0.944. FACE.VIDEO.TEMPORAL and DOC.TAMPER.MAP are NOT measured: assumed values.
-DPRIME = {"FACE.IMG.GENERATED": 1.41, "FACE.VIDEO.TEMPORAL": 1.41, "VOICE.SPOOF.CLS": 2.25, "DOC.TAMPER.MAP": 2.0}
+# VOICE.SPOOF.CLS: out-of-domain AUC 0.944. FACE.VIDEO.TEMPORAL is NOT measured: an assumed value.
+# No DOC.TAMPER.MAP: the only tamper detector built was at chance on documents (eval/reports/tamper_metrics.txt), so the
+# score has no slot for it rather than a weight learned from a simulated detector that does not exist.
+DPRIME = {"FACE.IMG.GENERATED": 1.41, "FACE.VIDEO.TEMPORAL": 1.41, "VOICE.SPOOF.CLS": 2.25}
 
 
 def sample_case(rng: np.random.Generator, scenario: str, quality_floor: float = 0.4) -> tuple[list[Check], int]:
@@ -54,6 +55,8 @@ def sample_case(rng: np.random.Generator, scenario: str, quality_floor: float = 
         s_obs = rng.normal(d / 2 if fake else -d / 2, 1.0)
         llr = d * s_obs                             # equal-variance Gaussian => LLR is d' * s: a calibrated detector
         p = 1 / (1 + np.exp(-llr))
+        if cid.startswith("FACE."):                 # as the product does: a mid-range or poor-input face score is no evidence
+            llr = detector_evidence(float(p), q)[0]
         checks.append(Check(check_id=cid, modality=mod, kind="artifact", p_synthetic=float(p),
                             llr_contribution=float(llr), quality=q, model_version="sim@1"))
     for cid, (mod, atk, gen) in CONSISTENCY.items():

@@ -1,0 +1,30 @@
+# docker compose up --build      then open http://localhost:8501
+# Needs IDV_SECRET in the environment or a .env file next to this one (it signs the challenge tokens), for example:
+#   IDV_SECRET=<output of: python -c "import secrets; print(secrets.token_hex(32))">
+services:
+  dashboard:
+    build: .
+    image: recognize-idv
+    ports:
+      - "127.0.0.1:8501:8501"          # this machine only: no TLS, so never publish it on 0.0.0.0
+    environment:
+      IDV_SECRET: ${IDV_SECRET:?set IDV_SECRET (see the comment at the top of docker-compose.yml)}
+    volumes:
+      - idv-data:/app/data               # cases, audit log, reviewer accounts
+      - idv-models:/app/models           # optional: put w600k_r50.onnx here to skip its download
+      - idv-cache:/home/app/.cache       # Hugging Face, torch and Whisper weights, downloaded on first use
+      - idv-ocr:/home/app/.EasyOCR
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]        # remove this block on a machine without an NVIDIA GPU (the app then uses the CPU)
+    restart: unless-stopped
+
+volumes:
+  idv-data:
+  idv-models:
+  idv-cache:
+  idv-ocr:

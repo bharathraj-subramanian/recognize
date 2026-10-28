@@ -14,18 +14,29 @@ def test_yaw_proxy_frontal_is_zero_and_signed():
     assert face.yaw_proxy(lm) > 0.3
 
 
-def test_head_turn_direction_conventions():
+def test_head_move_conventions():
     still = [0.0] * 8
-    assert face.head_turn_direction(still) == 0
+    assert face.head_move(still, [0.5] * 8) == "none"
     nose_to_image_right = [0, 0, 0.1, 0.3, 0.45, 0.5, 0.5, 0.5]
-    assert face.head_turn_direction(nose_to_image_right) == -1      # user turned to THEIR left (un-mirrored)
-    assert face.head_turn_direction(nose_to_image_right, mirrored=True) == 1
-    assert face.head_turn_direction([0.0, 0.1]) is None             # too few frames: cannot tell (not "no turn")
+    assert face.head_move(nose_to_image_right) == "left"             # user turned to THEIR left (un-mirrored)
+    assert face.head_move(nose_to_image_right, mirrored=True) == "right"
+    assert face.head_move([0.0, 0.1]) is None                        # too few frames: cannot tell (not "no move")
+
+
+def test_head_move_up_and_down_from_the_nose_between_eyes_and_mouth():
+    lm = np.array([[40, 50], [80, 50], [60, 70], [45, 90], [75, 90]], float)
+    assert abs(face.pitch_proxy(lm) - 0.5) < 1e-6                    # nose halfway: frontal
+    up, down = [0.5, 0.5, 0.45, 0.35, 0.3, 0.3], [0.5, 0.5, 0.55, 0.65, 0.7, 0.7]
+    flat = [0.0] * 6
+    assert face.head_move(flat, up) == "up" and face.head_move(flat, down) == "down"
+    assert face.head_move(flat, up, mirrored=True) == "up"           # mirroring flips left and right only
+    assert face.head_move([0, 0, 0.1, 0.4, 0.5, 0.5], [0.5, 0.5, 0.52, 0.55, 0.55, 0.55]) == "left"   # the larger move wins
 
 
 def test_head_turn_check_uses_expected_direction():
-    assert check_head_turn("left", -1).passed is True
-    c = check_head_turn("left", 0)
+    assert check_head_turn("left", "left").passed is True
+    assert check_head_turn("up", "down").passed is False
+    c = check_head_turn("left", "none")
     assert c.passed is False and c.llr_contribution > 0
 
 

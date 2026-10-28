@@ -46,8 +46,8 @@ def test_abstain_with_one_modality():
 
 
 def test_two_modalities_score_even_if_third_absent():
-    risk, band, _, mods = fuse([c("META.EXIF.COHERENCE", "metadata", -0.6), c("DOC.MRZ.INTEGRITY", "document", -1.5, passed=True)])
-    assert risk is not None and band == "approve" and set(mods) == {"metadata", "document"}
+    risk, band, _, mods = fuse([c("XMODAL.FACE_MATCH", "face+document", -1.0, passed=True), c("VOICE.SPOOF.CLS", "voice", -2.0)])
+    assert risk is not None and band == "approve" and set(mods) == {"face", "document", "voice"}   # no video, no MRZ
 
 
 def test_low_quality_modality_not_counted():

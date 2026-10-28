@@ -24,7 +24,8 @@ def run_case(*, claimed: dict | None = None, mrz_lines: list[str] | None = None,
              doc_embedding=None, selfie_embedding=None, voice_embedding=None,
              selfie_path=None, doc_image_path=None, video_path=None, audio_path=None,
              challenge_direction: str | None = None, mirrored_video: bool = False,
-             extra_checks: list[Check] | None = None, con=None, case_id: str | None = None) -> Case:
+             extra_checks: list[Check] | None = None, con=None, case_id: str | None = None,
+             capture: str = "upload") -> Case:
     """Raw-file arguments (selfie_path, doc_image_path, video_path, audio_path) run the real face/voice
     workers. Precomputed arguments (transcript, *_embedding, extra_checks) still work and take precedence."""
     t0 = time.perf_counter()
@@ -77,8 +78,9 @@ def run_case(*, claimed: dict | None = None, mrz_lines: list[str] | None = None,
             if selfie_embedding is None and best is not None:
                 selfie_embedding = guarded("face_embed", lambda: face.embed(best.image, best))
                 selfie_q = best_q
+    doc_q = 1.0   # quality of the ID portrait; 1.0 for an embedding passed in by the caller
     if doc_image_path and doc_embedding is None:
-        doc_embedding = guarded("doc_portrait", lambda: face.embed(doc_image_path))
+        doc_embedding, doc_q = guarded("doc_portrait", lambda: face.embed_with_quality(doc_image_path)) or (None, 0.0)
     if audio_src:
         x = guarded("audio_load", lambda: voice.load_audio(audio_src))
         if x is not None:
@@ -123,7 +125,8 @@ def run_case(*, claimed: dict | None = None, mrz_lines: list[str] | None = None,
         # from the generated-face check, which is missing when CLIP or the probe could not run.
         if selfie_q is None:   # embedding passed in by the caller: use its own detector check, if it sent one
             selfie_q = next((c.quality for c in checks if c.check_id == "FACE.IMG.GENERATED"), 1.0)
-        checks.append(check_face_match(doc_embedding, selfie_embedding, quality=selfie_q, kind=face.embed_kind()))
+        checks.append(check_face_match(doc_embedding, selfie_embedding, quality=selfie_q, kind=face.embed_kind(),
+                                       portrait_quality=doc_q))
 
     if doc_image_path:   # Aadhaar Secure QR signature, ID-number rules, printed name, validity, passport MRZ read from the image
         card = guarded("document_card", lambda: idcard.analyze_card(doc_image_path, selfie_embedding, claimed)) or []
@@ -142,7 +145,7 @@ def run_case(*, claimed: dict | None = None, mrz_lines: list[str] | None = None,
         checks.append(check_duplicate(sorted(hits, key=lambda h: -h[1])))
 
     risk, band, fired, mods = fuse(checks)
-    case = Case(case_id=case_id, risk=risk, band=band, modalities_used=mods, checks=checks,
+    case = Case(case_id=case_id, risk=risk, band=band, modalities_used=mods, checks=checks, capture=capture,
                 rules_fired=fired, explanation=build_explanation(checks), claimed=claimed, worker_errors=errors,
                 timings_ms={**timings, "total": int((time.perf_counter() - t0) * 1000)})
     if con is not None:

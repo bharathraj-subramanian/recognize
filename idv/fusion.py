@@ -37,6 +37,19 @@ def llr_from_p(p: float, prior: float = 0.5) -> float:
     return logit(p) - logit(prior)
 
 
+# The AI-image detectors lose their cues on degraded input (measured: pooled AUC 0.84 clean, 0.63 degraded on held-out
+# generator families) and re-saved ChatGPT images land at p 0.37-0.47. A score in this band, or from a poor input, is
+# "inconclusive": no evidence either way, rather than weak reassurance that the face is real.
+UNSURE_P = (0.3, 0.7)
+
+
+def detector_evidence(p: float, quality: float) -> tuple[float, bool]:
+    """(LLR, inconclusive) for an AI-image detector score."""
+    if UNSURE_P[0] <= p < UNSURE_P[1] or quality < MIN_QUALITY:
+        return 0.0, True
+    return llr_from_p(p), False
+
+
 def band_for(risk: int) -> Band:
     for limit, name in BANDS:
         if risk < limit:

@@ -1,0 +1,21 @@
+# Only the app goes into the image. Never personal data, local models or build output.
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+data
+models
+logs
+dist
+site
+colab
+docs
+research_notes
+reports
+tests
+.claude
+.agents
+*.md
+Dockerfile
+docker-compose.yml

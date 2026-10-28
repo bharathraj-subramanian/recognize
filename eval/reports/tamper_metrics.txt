@@ -1,3 +1,4 @@
+STATUS: NOT USED. At chance on identity documents (last line), so no worker runs it and the score has no slot for it. Document checks are signature and consistency checks only; visual tampering is not assessed.
 dev leave-one-source-out clip_layers=(24,) forensic=True C=0.01: mean AUC 0.849 mean acc 0.718
 dev leave-one-source-out clip_layers=(16, 20) forensic=True C=0.01: mean AUC 0.875 mean acc 0.740
 dev leave-one-source-out clip_layers=(12, 16, 20, 24) forensic=True C=0.01: mean AUC 0.877 mean acc 0.735
