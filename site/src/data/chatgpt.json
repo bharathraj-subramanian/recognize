@@ -1,0 +1,42 @@
+[
+ {
+  "image": "ChatGPT portrait of Person B, downloaded",
+  "label": "kept",
+  "p": 0.38,
+  "face": "matches Person B (0.94)",
+  "result": "Reject, R2: signed as made with OpenAI ChatGPT",
+  "caught_by": "provenance"
+ },
+ {
+  "image": "ChatGPT image of Person C, downloaded",
+  "label": "kept",
+  "p": 0.47,
+  "face": "matches the college ID (0.36)",
+  "result": "Reject, R2: signed as made with OpenAI ChatGPT",
+  "caught_by": "provenance"
+ },
+ {
+  "image": "AI portrait, re-saved as JPEG",
+  "label": "stripped",
+  "p": 0.43,
+  "face": "not the ID holder (0.04)",
+  "result": "Reject, R4: face does not match the ID",
+  "caught_by": "face match"
+ },
+ {
+  "image": "AI styled photo, sent on WhatsApp",
+  "label": "stripped",
+  "p": 0.39,
+  "face": "not the ID holder (0.08)",
+  "result": "Reject, R4: face does not match the ID",
+  "caught_by": "face match"
+ },
+ {
+  "image": "AI cafe photo, re-saved as JPEG",
+  "label": "stripped",
+  "p": 0.37,
+  "face": "too small to judge (quality 0.37)",
+  "result": "Insufficient evidence: asks for a better selfie",
+  "caught_by": "abstention"
+ }
+]

@@ -1,0 +1,102 @@
+[
+ {
+  "version": "Current",
+  "angle": 0,
+  "accuracy": 0.987
+ },
+ {
+  "version": "Current",
+  "angle": 20,
+  "accuracy": 0.975
+ },
+ {
+  "version": "Current",
+  "angle": -30,
+  "accuracy": 0.965
+ },
+ {
+  "version": "Current",
+  "angle": 45,
+  "accuracy": 0.981
+ },
+ {
+  "version": "Current",
+  "angle": -60,
+  "accuracy": 0.972
+ },
+ {
+  "version": "Current",
+  "angle": 90,
+  "accuracy": 0.987
+ },
+ {
+  "version": "Current",
+  "angle": 135,
+  "accuracy": 0.975
+ },
+ {
+  "version": "Current",
+  "angle": 180,
+  "accuracy": 0.987
+ },
+ {
+  "version": "Current",
+  "angle": -150,
+  "accuracy": 0.972
+ },
+ {
+  "version": "Current",
+  "angle": 270,
+  "accuracy": 0.978
+ },
+ {
+  "version": "First version",
+  "angle": 0,
+  "accuracy": 0.99
+ },
+ {
+  "version": "First version",
+  "angle": 20,
+  "accuracy": 0.965
+ },
+ {
+  "version": "First version",
+  "angle": -30,
+  "accuracy": 0.939
+ },
+ {
+  "version": "First version",
+  "angle": 45,
+  "accuracy": 0.869
+ },
+ {
+  "version": "First version",
+  "angle": -60,
+  "accuracy": 0.933
+ },
+ {
+  "version": "First version",
+  "angle": 90,
+  "accuracy": 0.99
+ },
+ {
+  "version": "First version",
+  "angle": 135,
+  "accuracy": 0.872
+ },
+ {
+  "version": "First version",
+  "angle": 180,
+  "accuracy": 0.99
+ },
+ {
+  "version": "First version",
+  "angle": -150,
+  "accuracy": 0.952
+ },
+ {
+  "version": "First version",
+  "angle": 270,
+  "accuracy": 0.981
+ }
+]

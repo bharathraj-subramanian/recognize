@@ -1,0 +1,90 @@
+[
+ {
+  "case": "Person A: webcam selfie, Aadhaar, voice memo",
+  "band": "approve",
+  "risk": 13,
+  "rules": "",
+  "verdict": "correct",
+  "note": "Face 0.53. Voice real (p 0.00)."
+ },
+ {
+  "case": "Person A: old photo, college ID photographed sideways",
+  "band": "approve",
+  "risk": 17,
+  "rules": "",
+  "verdict": "correct",
+  "note": "Face 0.60 across a sideways card."
+ },
+ {
+  "case": "Person B: ChatGPT portrait, driving licence",
+  "band": "reject_recommended",
+  "risk": 100,
+  "rules": "R2",
+  "verdict": "correct",
+  "note": "Signed as made with OpenAI ChatGPT. Pixel detector alone: p 0.38."
+ },
+ {
+  "case": "Person C: ChatGPT image, college ID",
+  "band": "reject_recommended",
+  "risk": 100,
+  "rules": "R2",
+  "verdict": "correct",
+  "note": "Signed as made with OpenAI ChatGPT."
+ },
+ {
+  "case": "AI portrait, Person A's Aadhaar",
+  "band": "reject_recommended",
+  "risk": 99,
+  "rules": "R4",
+  "verdict": "correct",
+  "note": "Face 0.04: not the card holder."
+ },
+ {
+  "case": "AI cafe photo, Person A's college ID",
+  "band": "insufficient_evidence",
+  "risk": null,
+  "rules": "",
+  "verdict": "cautious",
+  "note": "Face quality 0.37: asks for a better selfie."
+ },
+ {
+  "case": "Person A's selfie claiming Person B's licence",
+  "band": "reject_recommended",
+  "risk": 100,
+  "rules": "R4 R5 R6",
+  "verdict": "correct",
+  "note": "Face 0.00, name differs, face already on file."
+ },
+ {
+  "case": "Voice clip with no speech",
+  "band": "insufficient_evidence",
+  "risk": null,
+  "rules": "",
+  "verdict": "correct",
+  "note": "0.0 s of speech in 58 s. No voice record stored."
+ },
+ {
+  "case": "Person B: real photo, driving licence",
+  "band": "reject_recommended",
+  "risk": 100,
+  "rules": "R6",
+  "verdict": "fixed",
+  "note": "OCR read VIJAY as VUAY at 0.47. Fixed the same day: the name is judged on its own line."
+ },
+ {
+  "case": "Styled photo, Person B's licence",
+  "band": "reject_recommended",
+  "risk": 99,
+  "rules": "R4 R6",
+  "verdict": "correct",
+  "note": "Face 0.08."
+ },
+ {
+  "case": "Other photo, Person B's licence",
+  "band": "reject_recommended",
+  "risk": 93,
+  "rules": "R4 R6",
+  "verdict": "correct",
+  "note": "Face 0.10."
+ }
+]

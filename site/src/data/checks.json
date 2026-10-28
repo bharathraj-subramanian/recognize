@@ -1,0 +1,74 @@
+[
+ {
+  "check": "FACE.IMG.GENERATED",
+  "rule": ""
+ },
+ {
+  "check": "FACE.VIDEO.TEMPORAL",
+  "rule": ""
+ },
+ {
+  "check": "VOICE.SPOOF.CLS",
+  "rule": ""
+ },
+ {
+  "check": "DOC.TAMPER.MAP",
+  "rule": ""
+ },
+ {
+  "check": "DOC.MRZ.INTEGRITY",
+  "rule": "R1"
+ },
+ {
+  "check": "DOC.MRZ.EXPIRY",
+  "rule": "R7"
+ },
+ {
+  "check": "DOC.QR.SIGNATURE",
+  "rule": "R1"
+ },
+ {
+  "check": "DOC.QR.PHOTO_MATCH",
+  "rule": "R4"
+ },
+ {
+  "check": "DOC.QR.FIELDS",
+  "rule": "R6"
+ },
+ {
+  "check": "DOC.ID.NUMBER",
+  "rule": "R9"
+ },
+ {
+  "check": "DOC.FIELD.NAME_VS_CLAIM",
+  "rule": "R6"
+ },
+ {
+  "check": "DOC.VALIDITY",
+  "rule": "R7"
+ },
+ {
+  "check": "META.PROVENANCE.AI",
+  "rule": "R2"
+ },
+ {
+  "check": "META.EXIF.COHERENCE",
+  "rule": ""
+ },
+ {
+  "check": "XMODAL.CHALLENGE.DIGITS",
+  "rule": "R3"
+ },
+ {
+  "check": "XMODAL.CHALLENGE.HEAD",
+  "rule": "R3"
+ },
+ {
+  "check": "XMODAL.FACE_MATCH",
+  "rule": "R4"
+ },
+ {
+  "check": "XMODAL.DUPLICATE",
+  "rule": "R5"
+ }
+]

@@ -55,7 +55,8 @@ TEMPLATES: dict[str, Callable[[Check], tuple[str, str]]] = {
     "DOC.VALIDITY": lambda c: (
         "The document's validity date has passed.", "The document is within its printed validity date."),
     "META.PROVENANCE.AI": lambda c: (
-        "Embedded provenance metadata declares the image as AI-generated.",
+        "Embedded provenance metadata declares the image as AI-generated"
+        + (f" (signed as made with {c.detail['maker']})" if c.detail.get("maker") else "") + ".",
         "No declared AI-provenance metadata was found."),
     "META.EXIF.COHERENCE": lambda c: (
         "Image metadata is internally inconsistent.", "Image metadata is coherent."),

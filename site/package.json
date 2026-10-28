@@ -1,0 +1,25 @@
+{
+  "name": "recognize-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Project website for the Recognize identity-verification prototype: how it works, how accurate it is, and its limits.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "data": "..\\.venv\\Scripts\\python make_data.py",
+    "shots": "node scripts/shots.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fontsource/source-sans-3": "5.3.1",
+    "@phosphor-icons/web": "2.1.2",
+    "d3": "7.9.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "25.13.0",
+    "vite": "8.3.4"
+  }
+}

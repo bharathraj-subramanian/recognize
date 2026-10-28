@@ -1,0 +1,152 @@
+{
+ "limits": {
+  "selfie": {
+   "types": [
+    "jpeg",
+    "jpg",
+    "png"
+   ],
+   "mb": 15,
+   "seconds": null
+  },
+  "document": {
+   "types": [
+    "jpeg",
+    "jpg",
+    "png"
+   ],
+   "mb": 15,
+   "seconds": null
+  },
+  "video": {
+   "types": [
+    "mov",
+    "mp4",
+    "webm"
+   ],
+   "mb": 100,
+   "seconds": 30.0
+  },
+  "audio": {
+   "types": [
+    "aac",
+    "amr",
+    "flac",
+    "m4a",
+    "mp3",
+    "ogg",
+    "opus",
+    "wav",
+    "webm"
+   ],
+   "mb": 30,
+   "seconds": 60.0
+  }
+ },
+ "challenge": {
+  "digits": 6,
+  "directions": [
+   "left",
+   "right"
+  ],
+  "live_seconds": 30,
+  "upload_window_s": 600.0,
+  "min_asr_conf": 0.5
+ },
+ "validation": {
+  "min_side_px": 300,
+  "min_video_side_px": 360,
+  "min_face_height": 0.15,
+  "sharpness_warn": 60.0,
+  "dark": 60.0,
+  "bright": 200.0,
+  "video_frames": 6,
+  "min_face_frames": 0.5,
+  "min_speech_s": 2.0
+ },
+ "face": {
+  "max_side": 1600,
+  "turns": [
+   0,
+   180,
+   90,
+   270,
+   45,
+   135,
+   225,
+   315
+  ],
+  "upright_p": 0.9,
+  "crop_margin": 0.35,
+  "probe_layers": [
+   8,
+   12,
+   16,
+   20,
+   24
+  ],
+  "probe_crop_cap": 160,
+  "probe_sources": 9,
+  "video_frames": 16,
+  "match": 0.25,
+  "duplicate": 0.4,
+  "fallback_match": 0.35,
+  "fallback_duplicate": 0.6
+ },
+ "voice": {
+  "rate": 16000,
+  "window_s": 4.0,
+  "hop_s": 2.0,
+  "min_speech_s": 2.0,
+  "probe_layer": 6,
+  "probe_sources": 6,
+  "duplicate": 0.86,
+  "speaker_cap_s": 20
+ },
+ "document": {
+  "min_ocr_conf": 0.5,
+  "name_line_min": 0.6,
+  "name_match": 0.8,
+  "uidai_certs": 7
+ },
+ "metadata": {
+  "generator_words": [
+   "stable diffusion",
+   "midjourney",
+   "dall-e",
+   "dall·e",
+   "firefly",
+   "comfyui",
+   "automatic1111",
+   "imagen",
+   "gemini",
+   "flux",
+   "sdxl"
+  ],
+  "c2pa_makers": [
+   "OpenAI ChatGPT",
+   "Adobe Firefly",
+   "Midjourney"
+  ]
+ },
+ "fusion": {
+  "clip": 4.0,
+  "min_quality": 0.5,
+  "min_modalities": 2,
+  "min_evidence": 0.05,
+  "bands": [
+   30,
+   70
+  ],
+  "slots": 9,
+  "strong_p": 0.9,
+  "strong_q": 0.7
+ },
+ "models": {
+  "clip": "openai/clip-vit-large-patch14",
+  "voice_cls": "Gustking/wav2vec2-large-xlsr-deepfake-audio-classification",
+  "speaker": "microsoft/wavlm-base-plus-sv",
+  "asr": "base",
+  "arcface": "public-data/insightface:models/buffalo_l/w600k_r50.onnx"
+ }
+}

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Recognize IDV</title>
+  <meta name="description" content="Recognize checks a selfie, an ID card, a video and a voice clip together and explains every risk score it gives.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%230b6a60%27/%3E%3Crect x=%277%27 y=%2720%27 width=%2718%27 height=%273%27 rx=%271.5%27 fill=%27%23edf2ef%27/%3E%3Crect x=%277%27 y=%2725%27 width=%2712%27 height=%273%27 rx=%271.5%27 fill=%27%23edf2ef%27/%3E%3C/svg%3E">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#top" aria-label="Recognize IDV, back to top">RECOGNIZE<span>/</span>IDV</a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#inside">How it works</a><a href="#chatgpt">ChatGPT images</a><a href="#rules">Rules</a>
+        <a href="#accuracy">Accuracy</a><a href="#real">Real files</a><a href="#limits">Limits</a><a href="#run">Run it</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero: claim on the left, a live specimen passport on the right -->
+    <section class="hero" id="top">
+      <canvas id="guilloche" aria-hidden="true"></canvas>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Identity verification prototype</p>
+          <h1>Catches fake identities, <em>and says why.</em></h1>
+          <p class="lead">Checks a selfie, an ID card, a video and a voice clip together, then explains every risk score it gives.</p>
+          <div class="ctas">
+            <a class="btn primary" href="#inside">See how it works <i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+            <a class="btn ghost" href="#run">Run it</a>
+          </div>
+        </div>
+
+        <figure class="passport" aria-label="Specimen Indian passport with a live machine-readable zone">
+          <div class="pp-head">
+            <div><b>REPUBLIC OF INDIA</b><span>Passport</span></div>
+            <span class="pp-office">Regional Passport Office<br>Madurai, Tamil Nadu</span>
+          </div>
+          <div class="pp-body">
+            <div class="pp-photo" aria-hidden="true"><i class="ph ph-user-focus"></i></div>
+            <dl class="pp-fields">
+              <div><dt>Type</dt><dd>P</dd></div><div><dt>Country code</dt><dd>IND</dd></div><div><dt>Passport no.</dt><dd class="mono">T1234567</dd></div>
+              <div><dt>Surname</dt><dd>S</dd></div><div class="wide"><dt>Given name</dt><dd>BHARATHRAJ</dd></div>
+              <div><dt>Nationality</dt><dd>INDIAN</dd></div><div><dt>Sex</dt><dd>M</dd></div><div><dt>Date of birth</dt><dd>01/01/2000</dd></div>
+              <div><dt>Place of issue</dt><dd>MADURAI</dd></div><div><dt>Date of issue</dt><dd>12/03/2025</dd></div><div><dt>Date of expiry</dt><dd>11/03/2035</dd></div>
+            </dl>
+          </div>
+          <span class="specimen" aria-hidden="true">SPECIMEN</span>
+          <div class="mrz">
+            <div class="mrz-line" id="mrz1">P&lt;INDS&lt;&lt;BHARATHRAJ&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</div>
+            <label class="sr" for="mrz2">Second MRZ line, editable</label>
+            <input id="mrz2" class="mrz-line" maxlength="44" spellcheck="false" autocomplete="off" value="T1234567&lt;9IND0001018M3503111&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;8">
+          </div>
+          <figcaption>
+            <div class="mrz-out" id="mrzOut" aria-live="polite"></div>
+            <p class="mrz-verdict" id="mrzVerdict"></p>
+            <p class="cap">A specimen with a team member's name; the number and dates are made up. Edit the second line: the 7-3-1 check digits recompute the way <code>idv/mrz.py</code> does. <button type="button" class="linkbtn" id="mrzReset">Restore</button></p>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- The real product -->
+    <section id="dashboard" class="shots-sec">
+      <div class="wrap shots-grid">
+        <div class="shots-copy">
+          <h2>The reviewer's screen</h2>
+          <p>A Streamlit dashboard on the reviewer's own machine. Cases are sorted by risk; every explanation line names the check it comes from, and a decision needs a reason code.</p>
+          <p class="cap">Screenshots of the running dashboard with the six specimen demo cases.</p>
+        </div>
+        <div class="shots-stack">
+          <img src="./shots/queue.png" width="1060" height="900" alt="Case queue: six demo cases sorted by risk with band, rules and the top reason, and the first case's risk of 100 with its explanation" loading="lazy">
+          <img src="./shots/new-case.png" width="1060" height="900" alt="New case page: an issued challenge asking the person to read six digits and turn their head left, with upload boxes for selfie, video, ID photo and voice" loading="lazy">
+        </div>
+      </div>
+    </section>
+
+    <!-- Inputs -->
+    <section id="input">
+      <div class="wrap">
+        <h2>What goes in</h2>
+        <p class="sub">Everything is optional, but a verdict needs at least two independent kinds of usable evidence. Files are checked before anything is scored.</p>
+        <div class="bento" id="inputs"></div>
+      </div>
+    </section>
+
+    <!-- Every check, in detail -->
+    <section id="inside">
+      <div class="wrap">
+        <h2>Inside every check</h2>
+        <p class="sub">Pick a part of the pipeline. Each one shows the steps in order, the numbers it runs on (read from the code) and the files that implement it.</p>
+        <div class="explorer">
+          <div class="ex-tabs" role="tablist" aria-label="Pipeline parts" aria-orientation="vertical" id="exTabs"></div>
+          <div class="ex-panel" role="tabpanel" id="exPanel" tabindex="0"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ChatGPT -->
+    <section id="chatgpt">
+      <div class="wrap">
+        <p class="eyebrow">ChatGPT images</p>
+        <h2>Does it catch ChatGPT images?</h2>
+        <p class="sub" id="gptLead">Yes, when the image still carries its label. Every image ChatGPT makes is signed with Content Credentials (C2PA) that name OpenAI. The provenance check reads that label and rule R2 sets the risk to at least 90. A copy that lost its label (a screenshot, a WhatsApp forward, a re-save) is harder: the pixel detector misses most of them, so the face match and the live challenge have to catch it.</p>
+        <div class="lanes">
+          <div class="lane" id="laneKept"><h3><i class="ph ph-shield-check" aria-hidden="true"></i> Label kept</h3><div class="lane-rows"></div></div>
+          <div class="lane" id="laneStripped"><h3><i class="ph ph-eye-slash" aria-hidden="true"></i> Label stripped</h3><div class="lane-rows"></div></div>
+        </div>
+        <p class="cap" style="margin-top:1rem">Each line: the pixel detector's probability that the face is AI-made, against its 0.5 cut-off and the 0.9 level where rule R8 sends a case to review. Team members' images, scored on 27 October 2026; faces are not shown.</p>
+      </div>
+    </section>
+
+    <!-- Rules simulator + scoring -->
+    <section id="rules">
+      <div class="wrap">
+        <h2>Rules before scores</h2>
+        <p class="sub">Nine rules turn a clear failure into a minimum risk. They run before the score and can only raise it. Tick what went wrong in a case.</p>
+        <div class="sim">
+          <div class="toggles" id="toggles"></div>
+          <div class="sim-out" aria-live="polite">
+            <div class="meter" id="meter" aria-hidden="true"></div>
+            <div class="sim-head"><span class="big tnum" id="floor">none</span><span id="band" class="chip mute">no rule fired</span></div>
+            <p class="why" id="why"></p>
+            <label class="tg few" for="fewEvidence"><input type="checkbox" id="fewEvidence"><span><b>Fewer than two usable kinds of evidence</b><small>For example only a blurry selfie: nothing to weigh against it.</small></span></label>
+          </div>
+        </div>
+        <div class="formula">
+          <h3>How the score is computed when no rule decides</h3>
+          <p class="mono-block">risk = 100 &times; calibrate( sigmoid( prior + &Sigma; w &middot; quality &middot; clip(LLR, &plusmn;4) ) )</p>
+          <p>Each check reports a log-likelihood ratio: positive points to fraud, negative reassures. It is multiplied by the input's quality and clipped. Fraud signals and reassurance get separate learned weights, so a passing check cannot cancel a failure, and a missing check adds nothing. Isotonic calibration maps the result to 0 to 100; the highest rule floor then wins.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Accuracy -->
+    <section id="accuracy">
+      <div class="wrap">
+        <p class="eyebrow">Measured</p>
+        <h2>How well each part works</h2>
+        <p class="sub">From <code>eval/reports/</code> and the experiment log. Test sets never trained on and never used to choose settings; weak results are shown as they came out.</p>
+        <div class="tabs" role="tablist" aria-label="Accuracy topics" id="accTabs"></div>
+        <div id="accPanels"></div>
+      </div>
+    </section>
+
+    <!-- Real files -->
+    <section id="real">
+      <div class="wrap">
+        <h2>Tested on the team's own files</h2>
+        <p class="sub">Real photos, ID cards, ChatGPT images and voice clips, through the same upload path the dashboard uses. People are anonymised. The run found one false reject, fixed the same day.</p>
+        <div class="facts" id="realFacts"></div>
+        <div class="pills" id="realFilters" role="group" aria-label="Filter cases by verdict"></div>
+        <div class="tbl"><table id="realTable"><caption class="sr">Results on real files</caption><thead><tr><th scope="col">Case</th><th scope="col">Result</th><th scope="col" class="num">Risk</th><th scope="col">Rules</th><th scope="col">Verdict</th><th scope="col">What happened</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Engineering -->
+    <section id="engineering">
+      <div class="wrap eng">
+        <div>
+          <h2>Built for a 4 GB laptop GPU</h2>
+          <p class="sub">Models load once, in half precision. Batch sizes follow the GPU's memory. When memory runs out, the step is retried, then moved to the CPU; a check that still cannot run is listed on the case, never dropped silently.</p>
+          <div class="bars" id="bench"></div>
+        </div>
+        <div>
+          <h2>Two code audits</h2>
+          <p class="sub">Every issue found by reading the whole repository is fixed and has a regression test.</p>
+          <div class="stat"><b class="tnum" id="auditTotal">28</b><span>issues fixed<br><b class="tnum">148</b> tests passing</span></div>
+          <div class="bars" id="audits"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Limits -->
+    <section id="limits">
+      <div class="wrap">
+        <h2>What it cannot do yet</h2>
+        <div class="limits">
+          <div>
+            <h3>Detection gaps</h3>
+            <dl>
+              <dt>ChatGPT copies without their label</dt><dd>The pixel detector scores them below its cut-off. Two retrains with ChatGPT faces did not fix it, so the live challenge is the defence.</dd>
+              <dt>Unseen AI generator families</dt><dd>A held-out StyleGAN1 family scores below chance.</dd>
+              <dt>Voice on unseen recordings</dt><dd>Accuracy drops on a dataset it never saw. The ranking holds, so a deployment should recalibrate the cut-off.</dd>
+            </dl>
+          </div>
+          <div>
+            <h3>Scope</h3>
+            <dl>
+              <dt>Only Aadhaar can be proven</dt><dd>Its QR carries UIDAI's signature. Other cards get consistency checks; proof needs the issuer (DigiLocker, Parivahan).</dd>
+              <dt>A score trained on simulated cases</dt><dd>No public dataset pairs one person's face, voice and document, so the fusion weights check the plumbing, not real-world accuracy.</dd>
+              <dt>Local and unauthenticated</dt><dd>The dashboard binds to localhost and has no login. The ArcFace weights and several datasets are non-commercial.</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Commands -->
+    <section id="run">
+      <div class="wrap">
+        <h2>Run it</h2>
+        <p class="sub">Windows, Python 3.12, from the repository root unless a line says otherwise. A step that fails stops the run.</p>
+        <div class="cmds" id="cmds"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap">Recognize IDV. Numbers from <code>eval/reports</code>, <code>PROGRESS.md</code> and the team's test run of 27 October 2026, built with <code>npm run data</code>.</div></footer>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

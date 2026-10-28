@@ -1,0 +1,11 @@
+{
+ "threshold": 0.25,
+ "impostor_1e3": 0.191,
+ "impostor_1e4": 0.221,
+ "impostor_pairs": 12403,
+ "genuine_low": 0.3,
+ "genuine_high": 0.59,
+ "arcface_right": 20,
+ "facenet_right": 16,
+ "pairs": 20
+}

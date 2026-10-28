@@ -14,3 +14,5 @@ models/
 data/idv.backup-*.db
 data/face_probe_degraded/
 data/orientation_features.npz
+site/node_modules/
+site/dist/

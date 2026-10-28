@@ -11,6 +11,12 @@ AI_SOURCE_TYPES = (b"trainedalgorithmicmedia", b"compositewithtrainedalgorithmic
 GENERATOR_WORDS = ("stable diffusion", "midjourney", "dall-e", "dall·e", "firefly", "comfyui", "automatic1111",
                    "imagen", "gemini", "flux", "sdxl")
 PNG_PARAM_KEYS = ("parameters", "prompt", "workflow", "sd-metadata", "invokeai")
+# Who signed the AI declaration, as named in the C2PA manifest (ChatGPT downloads carry "OpenAI" and "ChatGPT")
+C2PA_MAKERS = ((b"openai", "OpenAI ChatGPT"), (b"adobe firefly", "Adobe Firefly"), (b"midjourney", "Midjourney"))
+
+
+def maker(low: bytes) -> str:
+    return next((name for key, name in C2PA_MAKERS if key in low), "")
 
 
 def _png_text(path: Path) -> dict[str, str]:
@@ -63,7 +69,8 @@ def declared_ai(path: Path) -> list[str]:
         reasons.append("IPTC/XMP DigitalSourceType declares AI-generated media")
     if b"c2pa" in low or b"jumb" in low:
         if any(w.encode() in low for w in GENERATOR_WORDS) or b"trainedalgorithmicmedia" in low:
-            reasons.append("C2PA manifest with an AI-generation assertion (unvalidated heuristic)")
+            by = maker(low)
+            reasons.append(f"C2PA manifest with an AI-generation assertion{f' from {by}' if by else ''} (unvalidated heuristic)")
     for k, v in _png_text(path).items():
         if k.lower() in PNG_PARAM_KEYS and re.search(r"steps:|sampler|cfg scale|\"class_type\"|seed", str(v), re.I):
             reasons.append(f"PNG text chunk '{k}' carries generator parameters")
@@ -82,7 +89,7 @@ def analyze_metadata(path: str | Path, session_time: float | None = None) -> lis
         checks.append(Check(check_id="META.PROVENANCE.AI", modality="metadata", kind="consistency",
                             passed=False, llr_contribution=6.0, quality=1.0,
                             observed="; ".join(reasons), model_version="meta-rules@1",
-                            detail={"reasons": reasons}))
+                            detail={"reasons": reasons, "maker": maker(metadata_bytes(p.read_bytes()).lower())}))
     else:
         checks.append(Check(check_id="META.PROVENANCE.AI", modality="metadata", kind="consistency",
                             passed=True, llr_contribution=0.0, quality=1.0,

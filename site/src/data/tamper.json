@@ -1,0 +1,27 @@
+[
+ {
+  "test": "Held-out CocoGlide",
+  "auc": 0.791
+ },
+ {
+  "test": "Held-out OpenSDID_SD1.5",
+  "auc": 0.876
+ },
+ {
+  "test": "Held-out OpenSDID_SDXL",
+  "auc": 0.97
+ },
+ {
+  "test": "Held-out SAGI-D",
+  "auc": 0.872
+ },
+ {
+  "test": "Sealed: Flux.1 edits",
+  "auc": 0.728
+ },
+ {
+  "test": "ID documents (never trained on)",
+  "auc": 0.482,
+  "real_flagged": 0.92
+ }
+]

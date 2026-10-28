@@ -1,0 +1,386 @@
+[
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "Clean",
+  "probe_accuracy": 0.935,
+  "probe_auc": 0.986,
+  "original_accuracy": 0.935,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.94,
+  "probe_auc": 0.987,
+  "original_accuracy": 0.93,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.94,
+  "probe_auc": 0.988,
+  "original_accuracy": 0.845,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.94,
+  "probe_auc": 0.979,
+  "original_accuracy": 0.865,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.915,
+  "probe_auc": 0.979,
+  "original_accuracy": 0.925,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.88,
+  "probe_auc": 0.942,
+  "original_accuracy": 0.61,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.94,
+  "probe_auc": 0.983,
+  "original_accuracy": 0.95,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2019",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.92,
+  "probe_auc": 0.975,
+  "original_accuracy": 0.935,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "Clean",
+  "probe_accuracy": 0.859,
+  "probe_auc": 0.982,
+  "original_accuracy": 0.796,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.869,
+  "probe_auc": 0.981,
+  "original_accuracy": 0.806,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.859,
+  "probe_auc": 0.986,
+  "original_accuracy": 0.869,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.686,
+  "probe_auc": 0.946,
+  "original_accuracy": 0.723,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.885,
+  "probe_auc": 0.981,
+  "original_accuracy": 0.869,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.785,
+  "probe_auc": 0.939,
+  "original_accuracy": 0.66,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.838,
+  "probe_auc": 0.976,
+  "original_accuracy": 0.796,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 2021 DF",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.853,
+  "probe_auc": 0.974,
+  "original_accuracy": 0.864,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "Clean",
+  "probe_accuracy": 0.832,
+  "probe_auc": 0.954,
+  "original_accuracy": 0.745,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.832,
+  "probe_auc": 0.943,
+  "original_accuracy": 0.745,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.825,
+  "probe_auc": 0.936,
+  "original_accuracy": 0.708,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.745,
+  "probe_auc": 0.864,
+  "original_accuracy": 0.73,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.774,
+  "probe_auc": 0.837,
+  "original_accuracy": 0.745,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.818,
+  "probe_auc": 0.891,
+  "original_accuracy": 0.27,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.825,
+  "probe_auc": 0.905,
+  "original_accuracy": 0.752,
+  "sealed": false
+ },
+ {
+  "dataset": "BRSpeech (Portuguese)",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.788,
+  "probe_auc": 0.762,
+  "original_accuracy": 0.745,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "Clean",
+  "probe_accuracy": 0.664,
+  "probe_auc": 0.899,
+  "original_accuracy": 0.764,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.686,
+  "probe_auc": 0.921,
+  "original_accuracy": 0.807,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.657,
+  "probe_auc": 0.913,
+  "original_accuracy": 0.579,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.814,
+  "probe_auc": 0.89,
+  "original_accuracy": 0.7,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.629,
+  "probe_auc": 0.841,
+  "original_accuracy": 0.85,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.621,
+  "probe_auc": 0.706,
+  "original_accuracy": 0.486,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.636,
+  "probe_auc": 0.868,
+  "original_accuracy": 0.743,
+  "sealed": false
+ },
+ {
+  "dataset": "garystafford",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.593,
+  "probe_auc": 0.801,
+  "original_accuracy": 0.786,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "Clean",
+  "probe_accuracy": 0.854,
+  "probe_auc": 0.987,
+  "original_accuracy": 0.903,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.87,
+  "probe_auc": 0.965,
+  "original_accuracy": 0.805,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.87,
+  "probe_auc": 0.977,
+  "original_accuracy": 0.784,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.849,
+  "probe_auc": 0.974,
+  "original_accuracy": 0.908,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.8,
+  "probe_auc": 0.99,
+  "original_accuracy": 0.892,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.784,
+  "probe_auc": 0.914,
+  "original_accuracy": 0.503,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.773,
+  "probe_auc": 0.977,
+  "original_accuracy": 0.935,
+  "sealed": false
+ },
+ {
+  "dataset": "In-the-Wild",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.816,
+  "probe_auc": 0.976,
+  "original_accuracy": 0.903,
+  "sealed": false
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "Clean",
+  "probe_accuracy": 0.785,
+  "probe_auc": 0.934,
+  "original_accuracy": 0.69,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "AAC 64k",
+  "probe_accuracy": 0.765,
+  "probe_auc": 0.932,
+  "original_accuracy": 0.745,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "MP3 48k",
+  "probe_accuracy": 0.785,
+  "probe_auc": 0.935,
+  "original_accuracy": 0.79,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "Opus 12k",
+  "probe_accuracy": 0.715,
+  "probe_auc": 0.938,
+  "original_accuracy": 0.62,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "mu-law 8k",
+  "probe_accuracy": 0.785,
+  "probe_auc": 0.926,
+  "original_accuracy": 0.67,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "Noise 10 dB",
+  "probe_accuracy": 0.73,
+  "probe_auc": 0.878,
+  "original_accuracy": 0.695,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "G.722 (unseen)",
+  "probe_accuracy": 0.82,
+  "probe_auc": 0.934,
+  "original_accuracy": 0.695,
+  "sealed": true
+ },
+ {
+  "dataset": "ASVspoof 5 (sealed)",
+  "condition": "ADPCM (unseen)",
+  "probe_accuracy": 0.79,
+  "probe_auc": 0.917,
+  "original_accuracy": 0.665,
+  "sealed": true
+ }
+]

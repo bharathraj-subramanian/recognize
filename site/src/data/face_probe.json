@@ -1,0 +1,39 @@
+[
+ {
+  "test": "Sealed: DALL-E 2 vs IMDB",
+  "auc": 0.965,
+  "accuracy": 0.908,
+  "caught": 0.9,
+  "real_flagged": 0.08
+ },
+ {
+  "test": "Sealed, degraded copies",
+  "auc": 0.967,
+  "accuracy": 0.899
+ },
+ {
+  "test": "Local labelled samples",
+  "auc": 0.995,
+  "accuracy": 0.902,
+  "caught": 0.8,
+  "real_flagged": 0.0
+ },
+ {
+  "test": "Previous head, local samples",
+  "auc": 0.976,
+  "accuracy": 0.728,
+  "caught": 0.99,
+  "real_flagged": 0.54
+ },
+ {
+  "test": "Held-out StyleGAN1 family",
+  "auc": 0.4
+ },
+ {
+  "test": "GPT-image-2 retrain (not shipped)",
+  "auc": 0.9,
+  "accuracy": 0.817,
+  "caught": 0.76,
+  "real_flagged": 0.13
+ }
+]

@@ -1,0 +1,47 @@
+[
+ {
+  "check": "FACE.IMG.GENERATED",
+  "risky": 0.677,
+  "reassuring": 0.305
+ },
+ {
+  "check": "FACE.VIDEO.TEMPORAL",
+  "risky": 0.518,
+  "reassuring": 0.21
+ },
+ {
+  "check": "VOICE.SPOOF.CLS",
+  "risky": 0.997,
+  "reassuring": 0.121
+ },
+ {
+  "check": "DOC.TAMPER.MAP",
+  "risky": 0.888,
+  "reassuring": 0.108
+ },
+ {
+  "check": "DOC.MRZ.INTEGRITY",
+  "risky": 1.408,
+  "reassuring": 0.259
+ },
+ {
+  "check": "XMODAL.CHALLENGE.DIGITS",
+  "risky": 1.445,
+  "reassuring": 0.503
+ },
+ {
+  "check": "XMODAL.FACE_MATCH",
+  "risky": 1.516,
+  "reassuring": 0.426
+ },
+ {
+  "check": "XMODAL.DUPLICATE",
+  "risky": 1.484,
+  "reassuring": 0.601
+ },
+ {
+  "check": "META.PROVENANCE.AI",
+  "risky": 1.284,
+  "reassuring": 0.741
+ }
+]

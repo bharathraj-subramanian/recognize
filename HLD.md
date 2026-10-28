@@ -418,3 +418,8 @@ A second full read, including the fixes of §6.1, found 14 issues; all are fixed
   >= 0.6, `idcard.NAME_LINE_MIN`); an unrelated smudged line cannot excuse a clearly printed different name.
 - §6.2 #9 made a failed check digit on a number read from a photo "could not tell", so a crude fake was only flagged. It now fires
   the new rule **R9** (risk floor 40 = review): a person checks it; a genuine card with one misread character is not rejected.
+- ChatGPT images: the provenance check now names the maker found in the C2PA manifest (`metadata.C2PA_MAKERS`: OpenAI ChatGPT,
+  Adobe Firefly, Midjourney), and the explanation says "signed as made with OpenAI ChatGPT". A copy that lost its label is
+  not flagged as AI by any check; the face match and the live challenge are the defence there (see §6 gap 2).
+- The project website lives in `site/` (npm, Vite, d3). Its numbers are generated from the reports and the code by
+  `site/make_data.py`, so the site cannot drift from the system it describes.

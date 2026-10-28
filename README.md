@@ -135,3 +135,15 @@ Re-measure the detectors with `python -m eval.fetch_samples && python -m eval.ev
 | UIDAI public certificates (`idv/certs/uidai`) | published by UIDAI for offline verification of Secure QR / offline e-KYC |
 | ChatGPT-image training sets (yufan GPT4O_Image_*, Scam-AI/gpt-image-2) | used for experiments only; gpt-image-2 is CC BY-NC-SA |
 | FF++, DFDC, Celeb-DF, DF40, FakeAVCeleb | request forms, research use |
+
+## Project website (`site/`)
+A static site that explains the project: inputs, every check with its thresholds, ChatGPT-image detection, the rules, measured
+accuracy and the test on real files. Built with npm (Vite, d3); its numbers come from the project itself, never typed by hand.
+```
+cd site
+npm install
+npm run dev          # http://localhost:5173
+npm run data         # rebuild src/data/*.json from eval/reports, eval/*.json and the code's thresholds (uses ../.venv)
+npm run build        # static site in site/dist (works from any folder)
+npm run shots        # re-take the dashboard screenshots; needs a demo-only dashboard on :8502 (see scripts/shots.mjs)
+```

@@ -82,3 +82,19 @@ def test_large_photos_are_shrunk_before_the_face_search():
     from PIL import Image
     assert face._open(Image.new("RGB", (4000, 3000))).size == (1600, 1200)
     assert face._open(Image.new("RGB", (800, 600))).size == (800, 600)
+
+
+def test_a_chatgpt_label_is_named_in_the_explanation(tmp_path):
+    from PIL import Image, PngImagePlugin
+
+    from idv.explain import build_explanation
+    from idv.workers.metadata import analyze_metadata
+    info = PngImagePlugin.PngInfo()   # what a ChatGPT download carries: a C2PA claim by OpenAI, IPTC trainedAlgorithmicMedia
+    info.add_text("c2pa", "jumb c2pa.claim OpenAI ChatGPT digitalSourceType trainedAlgorithmicMedia")
+    Image.new("RGB", (32, 32), (90, 120, 140)).save(tmp_path / "chatgpt.png", pnginfo=info)
+    checks = analyze_metadata(tmp_path / "chatgpt.png")
+    ai = next(c for c in checks if c.check_id == "META.PROVENANCE.AI")
+    assert ai.passed is False and ai.detail["maker"] == "OpenAI ChatGPT"
+    assert "made with OpenAI ChatGPT" in build_explanation(checks)[0].text
+    Image.new("RGB", (32, 32), (90, 120, 140)).save(tmp_path / "plain.png")   # the same image re-saved without the label
+    assert next(c for c in analyze_metadata(tmp_path / "plain.png") if c.check_id == "META.PROVENANCE.AI").passed is True

@@ -1,0 +1,65 @@
+[
+ {
+  "rule": "R1",
+  "name": "Document integrity (MRZ check digits / UIDAI signature)",
+  "floor": 85,
+  "policy": false,
+  "when": "A typed MRZ fails its check digits, or the Aadhaar QR signature is invalid"
+ },
+ {
+  "rule": "R2",
+  "name": "Declared AI provenance",
+  "floor": 90,
+  "policy": false,
+  "when": "The file declares itself AI-made (IPTC, C2PA, generator tags)"
+ },
+ {
+  "rule": "R3",
+  "name": "Challenge failure",
+  "floor": 80,
+  "policy": false,
+  "when": "The spoken digits or the head turn do not answer the challenge"
+ },
+ {
+  "rule": "R4",
+  "name": "Face mismatch",
+  "floor": 85,
+  "policy": false,
+  "when": "A good selfie is not the person on the ID or in the signed Aadhaar photo"
+ },
+ {
+  "rule": "R5",
+  "name": "Duplicate identity",
+  "floor": 70,
+  "policy": true,
+  "when": "The same face or voice is already on file under another identity"
+ },
+ {
+  "rule": "R6",
+  "name": "Field contradiction",
+  "floor": 70,
+  "policy": false,
+  "when": "The claimed name contradicts the card or the signed QR name"
+ },
+ {
+  "rule": "R7",
+  "name": "Expired document",
+  "floor": 60,
+  "policy": false,
+  "when": "The document has expired"
+ },
+ {
+  "rule": "R8",
+  "name": "Strong single detector",
+  "floor": 40,
+  "policy": false,
+  "when": "One detector is very sure on good input"
+ },
+ {
+  "rule": "R9",
+  "name": "Check digit / format failure on a number read from the photo",
+  "floor": 40,
+  "policy": false,
+  "when": "A number read from the photo breaks its check digit or format"
+ }
+]
